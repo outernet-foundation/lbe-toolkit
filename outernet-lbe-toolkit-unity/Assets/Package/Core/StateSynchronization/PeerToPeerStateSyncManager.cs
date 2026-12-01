@@ -95,6 +95,8 @@ namespace Outernet.LBEToolkit.StateSynchronization
             {
                 _client.onJoinedRoom += HandleJoinedRoom;
             }
+
+            _client.onLeftRoom += HandleLeftRoom;
         }
 
         private void HandleJoinedRoom()
@@ -112,6 +114,42 @@ namespace Outernet.LBEToolkit.StateSynchronization
             {
                 RequestInitialSync(_requestInitialSyncCancellationSource.Token).Forget();
             }
+        }
+
+        private void HandleLeftRoom()
+        {
+            synchronized = false;
+
+            _client.onEventReceived -= HandleEventReceived;
+            _client.onHostChanged -= HandleHostChanged;
+            _client.onPlayerLeftRoom -= HandlePlayerLeft;
+
+            _requestInitialSyncCancellationSource?.Cancel();
+            _requestInitialSyncCancellationSource?.Dispose();
+            _requestInitialSyncCancellationSource = new CancellationTokenSource();
+
+            _initialSyncCompletionSource.TrySetException(new Exception("Left room before completing initial sync."));
+            _initialSyncCompletionSource = new TaskCompletionSource<bool>();
+
+            _initSyncStream = new MemoryStream();
+
+            _incrementalSyncStream = new MemoryStream();
+            _incrementalSyncStream.WriteByte(INCREMENTAL_SYNC_EVENT);
+
+            _highFrequencySyncStream = new MemoryStream();
+            _highFrequencySyncStream.WriteByte(HIGH_FREQUENCY_SYNC_EVENT);
+
+            _applyingRemoteChanges = false;
+            _nextLocalFrequencyPrimitiveId = 0;
+            _localHighFrequencyPrimitives.Clear();
+
+            foreach (var prim in _highFrequencyPrimitives.Values)
+                prim.subscription?.Dispose();
+
+            _highFrequencyPrimitives.Clear();
+
+            _dirtyHighFrequencyPrimitives.Clear();
+            _syncedHighFrequencyPrimitives.Clear();
         }
 
         private async UniTask RequestInitialSync(CancellationToken cancellationToken = default)

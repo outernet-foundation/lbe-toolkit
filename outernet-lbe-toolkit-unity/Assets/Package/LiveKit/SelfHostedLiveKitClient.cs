@@ -35,9 +35,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
         private Dictionary<int, Participant> _idToParticipant = new Dictionary<int, Participant>();
         private bool _connectionComplete;
 
-        public SelfHostedLiveKitClient(string backendUrl)
+        public SelfHostedLiveKitClient(string url)
         {
-            _mintEndpointUrl = backendUrl.TrimEnd('/') + MintRoute;
+            _mintEndpointUrl = url.TrimEnd('/') + MintRoute;
         }
 
         private void HandleParticipantConnected(Participant participant)
