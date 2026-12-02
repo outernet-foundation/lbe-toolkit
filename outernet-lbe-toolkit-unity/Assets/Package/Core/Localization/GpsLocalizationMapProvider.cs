@@ -9,7 +9,7 @@ namespace Outernet.LBEToolkit.Localization
     public class GpsLocalizationMapProvider : LocalizationMapProviderComponent
     {
         public float mapLoadRadius = 1000;
-        private CancellationTokenSource _updateMapsTaskCancellationTokenSource;
+        private CancellationTokenSource _updateMapsTaskCancellationTokenSource = new CancellationTokenSource();
 
         private void Awake()
         {
