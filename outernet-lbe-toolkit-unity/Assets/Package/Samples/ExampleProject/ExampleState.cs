@@ -5,9 +5,6 @@ namespace Outernet.LBEToolkit.Example
 {
     public class ExampleState : StateObject
     {
-        public StateValue<bool> vpsInitialized { get; private set; }
-        public StateValue<string> apiUrl { get; private set; }
-        public StateValue<bool> offlineMode { get; private set; }
         public StateValue<string> roomName { get; private set; }
         public StateValue<bool> shouldBeConnectedToRoom { get; private set; }
         public StateValue<bool> connectedToRoom { get; private set; }
@@ -20,14 +17,31 @@ namespace Outernet.LBEToolkit.Example
     public class SynchronizedState : StateObject
     {
         public StateDictionary<int, PlayerData> players { get; private set; }
+        public StateDictionary<int, BoxState> boxes { get; private set; }
     }
 
-    public class PlayerData : StateObject
+    public class PlayerData : StateObject, IKeyedStateNode<int>
     {
         public int playerId { get; private set; }
         public StateValue<string> name { get; private set; }
         public StateValue<Color> color { get; private set; }
         public StateValue<Vector3> position { get; private set; }
         public StateValue<Quaternion> rotation { get; private set; }
+
+        void IKeyedStateNode<int>.AssignKey(int key)
+            => playerId = key;
+    }
+
+    public class BoxState : StateObject, IKeyedStateNode<int>
+    {
+        public int boxId { get; private set; }
+        public StateValue<int> ownerId { get; private set; }
+        public StateValue<Vector3> localPosition { get; private set; }
+        public StateValue<Quaternion> localRotation { get; private set; }
+        public StateValue<Vector3> localScale { get; private set; }
+        public StateValue<Color> color { get; private set; }
+
+        void IKeyedStateNode<int>.AssignKey(int key)
+            => boxId = key;
     }
 }

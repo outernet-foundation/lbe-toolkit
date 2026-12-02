@@ -7,12 +7,18 @@ using Placeframe.Core;
 using Cysharp.Threading.Tasks;
 using System.Linq;
 using Placeframe.Auth;
+using System.Threading;
+using Outernet.LBEToolkit.StateSynchronization;
+using Unity.Mathematics;
 
 namespace Outernet.LBEToolkit.Example
 {
     public class ExampleLBE : MonoBehaviour
     {
-        public static ExampleState state { get; private set; }
+        public static ExampleState State { get; private set; }
+        public static Transform ReferenceFrame => _instance.transform;
+
+        private static ExampleLBE _instance;
 
         public bool runInOfflineMode;
 
@@ -24,25 +30,91 @@ namespace Outernet.LBEToolkit.Example
         public LocalizationMapProviderComponent localizationMapProvider;
         public float localizationInterval;
 
+        public double3 originEcefPosition;
+        public quaternion originEcefRotation;
+
+        private IRealtimeClient _realtimeClient;
+        private PeerToPeerStateSyncManager<SynchronizedState> _stateSyncManager;
+        private IDisposable _subscriptions;
 
         private void Awake()
         {
-            state = new ExampleState();
-            state.Initialize(ObservationDefaults.DefaultObservationContext, new DefaultLogger());
+            _instance = this;
+
+            AddSerializers(); // Add serializers for value types that aren't supported out of the box
+
+            State = new ExampleState();
+            State.Initialize(ObservationDefaults.DefaultObservationContext, new DefaultLogger());
 
             if (runInOfflineMode)
             {
-                state.vpsInitialized.value = true;
+                _realtimeClient = new OfflineRealtimeClient();
             }
             else
             {
+                _realtimeClient = new SelfHostedLiveKitClient(apiUrl);
+                VisualPositioningSystem.OnEcefToUnityWorldTransformUpdated += HandleEcefToUnityWorldTransformChanged;
                 InitializeVPS().Forget();
             }
 
-            gameObject.AddComponent<RoomConnectionManager>();
+            _realtimeClient.onHostChanged += x => State.hostId.value = x;
+            _realtimeClient.onPlayerLeftRoom += x => State.synchronizedState.players.Remove(x);
+            _realtimeClient.onDisconnectedUnexpectedly += reason =>
+            {
+                if (State.shouldBeConnectedToRoom.value)
+                {
+                    ExecuteTransaction(() =>
+                    {
+                        State.playerId.Reset();
+                        State.hostId.Reset();
+                        State.synchronizedState.Reset();
+                        State.connectedToRoom.Reset();
+                        State.connectionError.value = $"Disconnected unexpectedly. Reason: {reason}";
+                    });
+                }
+            };
+
+            _stateSyncManager = new PeerToPeerStateSyncManager<SynchronizedState>(State.synchronizedState, _realtimeClient, "example");
+
+            _subscriptions = new ComposedDisposable(
+
+                State.shouldBeConnectedToRoom.Subscribe(shouldBeConnectedToRoom =>
+                {
+                    if (shouldBeConnectedToRoom)
+                    {
+                        Connect(State.roomName.value).Forget();
+                    }
+                    else
+                    {
+                        Disconnect().Forget();
+                    }
+                })
+
+            );
         }
 
-        public async UniTask InitializeVPS()
+        private void Update()
+        {
+            if (_stateSyncManager.synchronized)
+            {
+                _stateSyncManager.SendIncrementalSync();
+                _stateSyncManager.SendHighFrequencySync();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            _subscriptions.Dispose();
+            _subscriptions = null;
+
+            _stateSyncManager?.Dispose();
+            _stateSyncManager = null;
+
+            _realtimeClient?.Dispose();
+            _realtimeClient = null;
+        }
+
+        private async UniTask InitializeVPS()
         {
             if (VisualPositioningSystem.Initialized)
                 throw new Exception("VisualPositioningSystem has already been initialized!");
@@ -55,8 +127,150 @@ namespace Outernet.LBEToolkit.Example
 
             localizationMapProvider.onMapAdded += VisualPositioningSystem.AddLocalizationMap;
             localizationMapProvider.onMapRemoved += VisualPositioningSystem.RemoveLocalizationMap;
+        }
 
-            state.vpsInitialized.value = true;
+        private void HandleEcefToUnityWorldTransformChanged()
+        {
+            var pose = VisualPositioningSystem.EcefToUnityWorld(originEcefPosition, originEcefRotation);
+            transform.position = pose.position;
+            transform.rotation = pose.rotation;
+        }
+
+        private void AddSerializers()
+        {
+            JSONSerialization.AddSerializer(
+                JSONSerializers.ToDouble2,
+                JSONSerializers.ToJSON
+            );
+
+            JSONSerialization.AddSerializer(
+                JSONSerializers.ToDouble3,
+                JSONSerializers.ToJSON
+            );
+
+            JSONSerialization.AddSerializer(
+                JSONSerializers.ToVector2,
+                JSONSerializers.ToJSON
+            );
+
+            JSONSerialization.AddSerializer(
+                JSONSerializers.ToVector3,
+                JSONSerializers.ToJSON
+            );
+
+            JSONSerialization.AddSerializer(
+                JSONSerializers.ToVector4,
+                JSONSerializers.ToJSON
+            );
+
+            JSONSerialization.AddSerializer(
+                JSONSerializers.ToQuaternion,
+                JSONSerializers.ToJSON
+            );
+
+            JSONSerialization.AddSerializer(
+                JSONSerializers.ToColor,
+                JSONSerializers.ToJSON
+            );
+
+            JSONSerialization.AddSerializer(
+                json => DateTime.Parse(json.Value),
+                value => value.ToUniversalTime().ToString("O")
+            );
+
+            JSONSerialization.AddSerializer(
+                x => JSONSerializers.ToQuaternion(x),
+                x => JSONSerializers.ToJSON(x)
+            );
+        }
+
+        private async UniTask Connect(string room, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                await _realtimeClient.Connect(room, cancellationToken);
+                await _stateSyncManager.AwaitInitialSync().AttachExternalCancellation(cancellationToken);
+
+                ExecuteTransaction(() =>
+                {
+                    State.hostId.value = _realtimeClient.hostId;
+                    State.playerId.value = _realtimeClient.playerId;
+                    State.connectedToRoom.value = true;
+
+                    var playerData = State.synchronizedState.players.Add(State.playerId.value);
+                    playerData.name.value = SystemInfo.deviceName;
+                });
+
+                var playerData = State.synchronizedState.players[State.playerId.value];
+
+                AddHighFrequencyPrimitive(playerData.position, 16);
+                AddHighFrequencyPrimitive(playerData.rotation, 16);
+            }
+            catch (Exception exc)
+            {
+                if (exc is OperationCanceledException)
+                    return;
+
+                ExecuteTransaction(() =>
+                {
+                    State.connectionError.value = exc.Message;
+                    State.connectedToRoom.value = false;
+                });
+
+                throw;
+            }
+        }
+
+        private async UniTask Disconnect(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var disconnectTask = _realtimeClient.Disconnect();
+
+                ExecuteTransaction(() =>
+                {
+                    State.playerId.Reset();
+                    State.hostId.Reset();
+                    State.synchronizedState.Reset();
+                    State.connectedToRoom.value = false;
+                });
+
+                await disconnectTask;
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            catch (Exception exc)
+            {
+                if (exc is OperationCanceledException)
+                    return;
+
+                ExecuteTransaction(() =>
+                {
+                    State.connectionError.value = exc.Message;
+                    State.connectedToRoom.value = false;
+                });
+
+                throw;
+            }
+        }
+
+        private void ExecuteTransaction(Action transaction)
+            => State.context.ExecuteBatchOperation(transaction);
+
+
+        public static void AddHighFrequencyPrimitive(IStateValue primitive, byte syncRate)
+        {
+            if (!primitive.nodePath.StartsWith(State.synchronizedState.nodePath))
+                throw new Exception($"Only children of {State.synchronizedState.nodePath} can be added as high frequency primitives");
+
+            _instance._stateSyncManager.AddHighFrequencyPrimitive(primitive.nodePath.Substring(State.synchronizedState.nodePath.Length), syncRate);
+        }
+
+        public static void RemoveHighFrequencyPrimitive(IStateValue primitive)
+        {
+            if (!primitive.nodePath.StartsWith(State.synchronizedState.nodePath))
+                throw new Exception($"Only children of {State.synchronizedState.nodePath} can be added as high frequency primitives");
+
+            _instance._stateSyncManager.RemoveHighFrequencyPrimitive(primitive.nodePath.Substring(State.synchronizedState.nodePath.Length));
         }
     }
 }
