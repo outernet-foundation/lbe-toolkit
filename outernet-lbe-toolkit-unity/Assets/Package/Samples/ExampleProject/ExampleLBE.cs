@@ -10,6 +10,9 @@ using Placeframe.Auth;
 using System.Threading;
 using Outernet.LBEToolkit.StateSynchronization;
 using Unity.Mathematics;
+using Nessle;
+
+using static Nessle.Props;
 
 namespace Outernet.LBEToolkit.Example
 {
@@ -28,10 +31,21 @@ namespace Outernet.LBEToolkit.Example
         public AuthorizationProvider authorizationProvider;
         public CameraProviderComponent cameraProvider;
         public LocalizationMapProviderComponent localizationMapProvider;
+        public SceneViewManager sceneViewManager;
         public float localizationInterval;
+        public UIPrimitiveSet primitiveSet;
 
         public double3 originEcefPosition;
         public quaternion originEcefRotation;
+
+        public PlayerColor[] playerColors;
+
+        [Serializable]
+        public struct PlayerColor
+        {
+            public string name;
+            public Color color;
+        }
 
         private IRealtimeClient _realtimeClient;
         private PeerToPeerStateSyncManager<SynchronizedState> _stateSyncManager;
@@ -40,6 +54,7 @@ namespace Outernet.LBEToolkit.Example
         private void Awake()
         {
             _instance = this;
+            UIBuilder.primitives = primitiveSet;
 
             AddSerializers(); // Add serializers for value types that aren't supported out of the box
 
@@ -74,7 +89,7 @@ namespace Outernet.LBEToolkit.Example
                 }
             };
 
-            _stateSyncManager = new PeerToPeerStateSyncManager<SynchronizedState>(State.synchronizedState, _realtimeClient, "example");
+            _stateSyncManager = new PeerToPeerStateSyncManager<SynchronizedState>(State.synchronizedState, _realtimeClient, "example", _ => sceneViewManager.WriteInitialState());
 
             _subscriptions = new ComposedDisposable(
 
@@ -91,6 +106,66 @@ namespace Outernet.LBEToolkit.Example
                 })
 
             );
+
+            State.roomName.value = "Example";
+            State.playerName.value = "Player";
+            State.playerColor.value = Color.red;
+            State.menuOpen.value = true;
+
+            var mainUITransform = State.menuOpen.ObservableSelect(
+                open =>
+                {
+                    var camera = Camera.main;
+                    var forward = camera.transform.forward;
+
+                    forward.y = 0;
+                    forward = forward.normalized;
+                    forward.y = -0.33f;
+
+                    var position = camera.transform.position + forward;
+                    var rotation = Quaternion.LookRotation(position - camera.transform.position, Vector3.up);
+
+                    return (position, rotation);
+                }
+            );
+
+            ExampleUI.MainUI(
+                layout: new()
+                {
+                    localPosition = mainUITransform.ObservableSelect(x => x.position),
+                    localRotation = mainUITransform.ObservableSelect(x => x.rotation)
+                },
+                element: new() { active = State.menuOpen },
+                props: new()
+                {
+                    roomName = State.roomName,
+                    playerName = State.playerName,
+                    playerColor = State.playerColor,
+                    playerColors = List(playerColors.Select(x => new ExampleUI.TypedDropdownElementProps<Color>() { label = Value(x.name), value = x.color })),
+                    connectionStatus = Operators.ObservableCombineValues(
+                        State.shouldBeConnectedToRoom,
+                        State.connectedToRoom,
+                        (shouldBeConnected, connected) =>
+                        {
+                            if (shouldBeConnected && connected)
+                                return ConnectionStatus.Connected;
+
+                            if (shouldBeConnected && !connected)
+                                return ConnectionStatus.Connecting;
+
+                            return ConnectionStatus.Disconnected;
+                        }
+                    ),
+                    onJoinRoomSelected = (room, name, color) =>
+                    {
+                        State.roomName.value = room;
+                        State.playerName.value = name;
+                        State.playerColor.value = color;
+                        State.shouldBeConnectedToRoom.value = true;
+                    },
+                    onLeaveRoomSelected = () => State.shouldBeConnectedToRoom.value = false
+                }
+            );
         }
 
         private void Update()
@@ -99,6 +174,7 @@ namespace Outernet.LBEToolkit.Example
             {
                 _stateSyncManager.SendIncrementalSync();
                 _stateSyncManager.SendHighFrequencySync();
+                State.roomTime.value = _stateSyncManager.roomTime;
             }
         }
 
@@ -178,7 +254,7 @@ namespace Outernet.LBEToolkit.Example
                 value => value.ToUniversalTime().ToString("O")
             );
 
-            JSONSerialization.AddSerializer(
+            JSONSerialization.AddSerializer<quaternion>(
                 x => JSONSerializers.ToQuaternion(x),
                 x => JSONSerializers.ToJSON(x)
             );
@@ -198,7 +274,8 @@ namespace Outernet.LBEToolkit.Example
                     State.connectedToRoom.value = true;
 
                     var playerData = State.synchronizedState.players.Add(State.playerId.value);
-                    playerData.name.value = SystemInfo.deviceName;
+                    playerData.name.value = State.playerName.value;
+                    playerData.color.value = State.playerColor.value;
                 });
 
                 var playerData = State.synchronizedState.players[State.playerId.value];

@@ -6,11 +6,15 @@ namespace Outernet.LBEToolkit.Example
     public class ExampleState : StateObject
     {
         public StateValue<string> roomName { get; private set; }
+        public StateValue<string> playerName { get; private set; }
+        public StateValue<Color> playerColor { get; private set; }
         public StateValue<bool> shouldBeConnectedToRoom { get; private set; }
         public StateValue<bool> connectedToRoom { get; private set; }
         public StateValue<string> connectionError { get; private set; }
         public StateValue<int> playerId { get; private set; }
         public StateValue<int> hostId { get; private set; }
+        public StateValue<bool> menuOpen { get; private set; }
+        public StateValue<double> roomTime { get; private set; }
         public SynchronizedState synchronizedState { get; private set; }
     }
 

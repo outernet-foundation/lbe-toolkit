@@ -43,11 +43,11 @@ namespace Outernet.LBEToolkit.Example
                 state.position.Subscribe(x => _targetPosition = x),
                 state.rotation.Subscribe(x => _targetRotation = x),
                 ExampleLBE.State.playerId.Subscribe(x => _isMine = x == ownerId),
-                state.name.Subscribe(x => nametag.text = x),
-                state.color.Subscribe(x =>
+                state.name.Subscribe(name => nametag.text = name),
+                state.color.Subscribe(color =>
                 {
-                    nametag.color = x;
-                    arrow.color = x;
+                    nametag.color = color;
+                    arrow.color = color;
                 })
             );
         }

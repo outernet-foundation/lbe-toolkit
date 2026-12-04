@@ -4,51 +4,135 @@ using UnityEngine;
 
 namespace Outernet.LBEToolkit.Example
 {
+    [ExecuteAlways]
     public class BoxView : MonoBehaviour
     {
-        public Renderer boxRenderer;
+        [SerializeField]
+        private Color _color;
+
+        [SerializeField]
+        private Renderer _boxRenderer;
+
+        [SerializeField]
+        private ReferenceFrameXRGrabInteractable _grabbable;
+
+        private BoxState _state;
         private bool _isMine;
-        private Vector3 _targetPosition;
-        private Quaternion _targetRotation;
-        private Vector3 _targetScale;
         private IDisposable _subscriptions;
+
+        private MaterialPropertyBlock _propBlock;
+
+        private void Awake()
+        {
+            if (!Application.isPlaying)
+                return;
+
+            _grabbable.firstSelectEntered.AddListener(_ => _state.ownerId.value = ExampleLBE.State.playerId.value);
+            _grabbable.lastSelectExited.AddListener(_ =>
+            {
+                if (_state.ownerId.value == ExampleLBE.State.playerId.value)
+                    _state.ownerId.value = 0;
+            });
+        }
 
         private void Update()
         {
+            if (!Application.isPlaying)
+                return;
+
             if (_isMine)
             {
-                transform.localPosition = Vector3.Lerp(transform.localPosition, _targetPosition, Time.deltaTime * 16f);
-                transform.localRotation = Quaternion.Lerp(transform.localRotation, _targetRotation, Time.deltaTime * 16f);
-                transform.localScale = Vector3.Lerp(transform.localScale, _targetScale, Time.deltaTime * 16f);
+                if (transform.localPosition != _state.localPosition.value ||
+                    transform.localRotation != _state.localRotation.value ||
+                    transform.localScale != _state.localScale.value)
+                {
+                    _state.context.ExecuteBatchOperation(() =>
+                    {
+                        _state.localPosition.value = transform.localPosition;
+                        _state.localRotation.value = transform.localRotation;
+                        _state.localScale.value = transform.localScale;
+                    });
+                }
             }
             else
             {
-                transform.localPosition = _targetPosition;
-                transform.localRotation = _targetRotation;
-                transform.localScale = _targetScale;
+                transform.localPosition = Vector3.Lerp(transform.localPosition, _state.localPosition.value, Time.deltaTime * 16f);
+                transform.localRotation = Quaternion.Lerp(transform.localRotation, _state.localRotation.value, Time.deltaTime * 16f);
+                transform.localScale = Vector3.Lerp(transform.localScale, _state.localScale.value, Time.deltaTime * 16f);
             }
         }
 
         private void OnDestroy()
         {
+            if (!Application.isPlaying)
+                return;
+
             _subscriptions?.Dispose();
+        }
+
+        private void OnEnable()
+        {
+            SetColor(_color);
+        }
+
+        private void OnValidate()
+        {
+            // Called automatically when Inspector values change
+            SetColor(_color);
+        }
+
+        private void OnDisable()
+        {
+            // Clean up overrides when the component is disabled or removed
+            if (_boxRenderer != null)
+                _boxRenderer.SetPropertyBlock(null);
+        }
+
+        private void SetColor(Color color)
+        {
+            _color = color;
+
+            if (_boxRenderer == null)
+                return;
+
+            if (_propBlock == null)
+                _propBlock = new MaterialPropertyBlock();
+
+            // Fetch existing overrides first so you don't wipe out other scripts' changes
+            _boxRenderer.GetPropertyBlock(_propBlock);
+
+            _propBlock.SetColor("_BaseColor", color);
+
+            _boxRenderer.SetPropertyBlock(_propBlock);
         }
 
         public void Setup(int boxId)
         {
-            var state = ExampleLBE.State.synchronizedState.boxes[boxId];
+            _grabbable.referenceFrame = ExampleLBE.ReferenceFrame;
+            _state = ExampleLBE.State.synchronizedState.boxes[boxId];
 
             _subscriptions = new ComposedDisposable(
-                state.localPosition.Subscribe(x => transform.localPosition = x),
-                state.localRotation.Subscribe(x => transform.localRotation = x),
-                state.localScale.Subscribe(x => transform.localScale = x),
-                state.color.Subscribe(x => boxRenderer.material.color = x),
+                _state.color.Subscribe(SetColor),
+                _state.ownerId.Subscribe(x =>
+                {
+                    if (x != 0)
+                        transform.parent = ExampleLBE.ReferenceFrame; // if we're being grabbed remotely, coordinates will be relative to the reference frame
+                }),
                 Operators.ObservableCombineValues(
                     ExampleLBE.State.playerId,
-                    state.ownerId,
+                    _state.ownerId,
                     (playerId, ownerId) => playerId == ownerId
                 ).Subscribe(x => _isMine = x)
             );
+        }
+
+        public void WriteInitialState(int boxId)
+        {
+            var boxState = ExampleLBE.State.synchronizedState.boxes.GetOrAdd(boxId);
+            boxState.localPosition.value = transform.localPosition;
+            boxState.localRotation.value = transform.localRotation;
+            boxState.localScale.value = transform.localScale;
+            boxState.color.value = _color;
         }
     }
 }
