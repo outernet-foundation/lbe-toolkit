@@ -107,6 +107,7 @@
   <Project Path="Unity.XR.Interaction.Toolkit.Samples.SpatialKeyboard.Editor.csproj" />
   <Project Path="Unity.VisualScripting.Shared.Editor.csproj" />
   <Project Path="org.outernet.lbetoolkit.statesynchronization.csproj" />
+  <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="org.outernet.lbetoolkit.csproj" />
   <Project Path="Unity.XR.ARFoundation.InternalUtils.csproj" />
   <Project Path="Unity.XR.ARFoundation.Editor.csproj" />
@@ -145,7 +146,6 @@
   <Project Path="UnityEditor.SpatialTracking.csproj" />
   <Project Path="UniTask.Addressables.csproj" />
   <Project Path="Placeframe.Core.ARFoundation.csproj" />
-  <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="com.outernet.lbetoolkit.photon.csproj" />
   <Project Path="Unity.Collections.Editor.csproj" />
   <Project Path="UniTask.DOTween.csproj" />
