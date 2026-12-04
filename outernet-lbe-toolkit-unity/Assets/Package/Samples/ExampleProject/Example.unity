@@ -35309,15 +35309,15 @@ MonoBehaviour:
   localizationInterval: 20
   primitiveSet: {fileID: 11400000, guid: 9c11dd85584e91349a2565e81546a8c7, type: 2}
   originEcefPosition:
-    x: 0
-    y: 0
-    z: 0
+    x: 1334711.1761513005
+    y: -4650724.26076087
+    z: 4141757.1523371283
   originEcefRotation:
     value:
-      x: 0
-      y: 0
-      z: 0
-      w: 0
+      x: 0.2343235
+      y: -0.3449853
+      z: 0.8634404
+      w: 0.2838104
   playerColors:
   - name: Red
     color: {r: 1, g: 0, b: 0, a: 1}
