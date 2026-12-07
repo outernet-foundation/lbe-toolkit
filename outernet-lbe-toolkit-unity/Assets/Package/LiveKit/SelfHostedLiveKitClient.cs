@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -34,6 +35,19 @@ namespace Outernet.LBEToolkit.StateSynchronization
         private Dictionary<Participant, int> _participantToId = new Dictionary<Participant, int>();
         private Dictionary<int, Participant> _idToParticipant = new Dictionary<int, Participant>();
         private bool _connectionComplete;
+
+        private readonly int MAX_MESSAGE_BYTES = 12000;
+        private ushort nextFragmentedMessageId = 1;
+
+        private Dictionary<(Participant sender, ushort id), FragmentedMessageData> _pendingFragmentedMessages =
+            new Dictionary<(Participant sender, ushort id), FragmentedMessageData>();
+
+        private class FragmentedMessageData
+        {
+            public Participant participant;
+            public ushort id;
+            public byte[][] fragments;
+        }
 
         public SelfHostedLiveKitClient(string url)
         {
@@ -92,7 +106,41 @@ namespace Outernet.LBEToolkit.StateSynchronization
             if (!_connectionComplete)
                 return;
 
-            onEventReceived?.Invoke(_participantToId[participant], topic, data);
+            var id = BitConverter.ToUInt16(data, 0);
+            var fragmentIndex = BitConverter.ToUInt16(data, 2);
+            var fragmentCount = BitConverter.ToUInt16(data, 4);
+            var buffer = new byte[data.Length - 6];
+
+            Buffer.BlockCopy(data, 6, buffer, 0, data.Length - 6);
+
+            if (id == 0)
+            {
+                // this isn't a fragment, the other two values will also be zeros
+                onEventReceived?.Invoke(_participantToId[participant], topic, buffer);
+            }
+            else
+            {
+                if (!_pendingFragmentedMessages.TryGetValue((participant, id), out var msg))
+                {
+                    msg = new FragmentedMessageData()
+                    {
+                        participant = participant,
+                        id = id,
+                        fragments = new byte[fragmentCount][]
+                    };
+
+                    _pendingFragmentedMessages.Add((participant, id), msg);
+                }
+
+                msg.fragments[fragmentIndex] = buffer;
+
+                if (msg.fragments.All(x => x != null))
+                {
+                    _pendingFragmentedMessages.Remove((participant, id));
+                    var fullMessage = msg.fragments.SelectMany(x => x).ToArray();
+                    onEventReceived?.Invoke(_participantToId[participant], topic, fullMessage);
+                }
+            }
         }
 
         private void HandleDisconnected(Room room, DisconnectReason reason)
@@ -154,6 +202,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _room.DisconnectedWithReason += HandleDisconnected;
 
             var tokenProvider = TokenSource.Endpoint(_mintEndpointUrl, null);
+
+            Debug.Log("EP: CONNECTING AS " + SystemInfo.deviceUniqueIdentifier);
+
             var fetchConnectionDetailsTask = tokenProvider.FetchConnectionDetails(new()
             {
                 RoomName = roomID,
@@ -207,6 +258,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         public UniTask Disconnect()
         {
+            Debug.Log("EP: DISCONNECTING");
             _room?.Disconnect();
             return UniTask.CompletedTask;
         }
@@ -216,7 +268,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
             if (!connected)
                 throw new Exception("Not connected");
 
-            _room.LocalParticipant.PublishData(data, targets.Select(x => _idToParticipant[x].Identity).ToArray(), reliable, topic);
+            Debug.Log("EP: SENDING TO\n" + string.Join("\n", targets.Select(x => _idToParticipant[x].Identity).ToArray()));
+
+            SendEventInternal(data, targets.Select(x => _idToParticipant[x].Identity).ToArray(), reliable, topic);
         }
 
         public void SendEvent(byte[] data, bool reliable, SyncTarget target, string topic = null)
@@ -244,11 +298,52 @@ namespace Outernet.LBEToolkit.StateSynchronization
                     throw new Exception($"Unhandled sync target {target}");
             }
 
-            _room.LocalParticipant.PublishData(data, targets, reliable, topic);
+            SendEventInternal(data, targets, reliable, topic);
+        }
+
+        private void SendEventInternal(byte[] data, string[] targets, bool reliable, string topic)
+        {
+            if (data.Length >= MAX_MESSAGE_BYTES)
+            {
+                //this message is too big, we'll have to fragment it
+                var fragmentCount = Mathf.FloorToInt(data.Length / (float)MAX_MESSAGE_BYTES);
+                var id = nextFragmentedMessageId;
+
+                nextFragmentedMessageId = nextFragmentedMessageId == ushort.MaxValue ? (ushort)0 : (ushort)(nextFragmentedMessageId + 1);
+
+                if (fragmentCount >= ushort.MaxValue)
+                    throw new Exception($"Message too large. Message size is {data.Length}. Max size is 7864200000.");
+
+                for (int i = 0; i < fragmentCount; i++)
+                    _room.LocalParticipant.PublishData(FragmentAndAddHeader(id, (ushort)i, (ushort)fragmentCount, data, i * MAX_MESSAGE_BYTES, MAX_MESSAGE_BYTES), targets, reliable, topic);
+
+                if (data.Length == fragmentCount * MAX_MESSAGE_BYTES)
+                    return;
+
+                _room.LocalParticipant.PublishData(FragmentAndAddHeader(id, (ushort)fragmentCount, (ushort)fragmentCount, data, fragmentCount * MAX_MESSAGE_BYTES, data.Length - (fragmentCount * MAX_MESSAGE_BYTES)), targets, reliable, topic);
+            }
+            else
+            {
+                _room.LocalParticipant.PublishData(FragmentAndAddHeader(0, 0, 0, data, 0, data.Length), targets, reliable, topic);
+            }
+        }
+
+        private byte[] FragmentAndAddHeader(ushort id, ushort fragmentIndex, ushort fragmentCount, byte[] source, int offset, int length)
+        {
+            byte[] result = new byte[length + 6];
+            result[0] = (byte)(id & 0xFF);
+            result[1] = (byte)((id >> 8) & 0xFF);
+            result[2] = (byte)(fragmentIndex & 0xFF);
+            result[3] = (byte)((fragmentIndex >> 8) & 0xFF);
+            result[4] = (byte)(fragmentCount & 0xFF);
+            result[5] = (byte)((fragmentCount >> 8) & 0xFF);
+            Buffer.BlockCopy(source, offset, result, 6, length);
+            return result;
         }
 
         public void Dispose()
         {
+            Debug.Log("EP: DISPOSING");
             _room?.Dispose();
             _room = null;
         }
