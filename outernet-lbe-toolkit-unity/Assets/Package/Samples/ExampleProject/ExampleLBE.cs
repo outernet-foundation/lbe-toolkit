@@ -197,9 +197,17 @@ namespace Outernet.LBEToolkit.Example
 
             await UniTask.WaitUntil(() => authorizationProvider.authorized);
 
-            VisualPositioningSystem.Initialize(apiUrl, cameraProvider, httpMessageHandler: authorizationProvider.httpMessageHandler);
-            VisualPositioningSystem.StartLocalizing(localizationInterval);
+            VisualPositioningSystem.Initialize(
+                apiUrl,
+                cameraProvider,
+                Debug.Log,
+                Debug.LogWarning,
+                Debug.LogError,
+                httpMessageHandler: authorizationProvider.httpMessageHandler
+            );
+
             VisualPositioningSystem.SetLocalizationMaps(localizationMapProvider.maps.ToArray());
+            VisualPositioningSystem.StartLocalizing(localizationInterval);
 
             localizationMapProvider.onMapAdded += VisualPositioningSystem.AddLocalizationMap;
             localizationMapProvider.onMapRemoved += VisualPositioningSystem.RemoveLocalizationMap;
