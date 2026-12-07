@@ -266,8 +266,12 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
             var eventCode = data[0];
 
+            Debug.Log("EP: PROCESSING EVENT " + eventCode);
+
             if (eventCode == REQUEST_INITIAL_SYNC_EVENT)
             {
+                Debug.Log("EP: GOT INITIAL SYNC REQUEST");
+
                 if (_client.hostId != _client.playerId)
                     throw new Exception("Received initial sync request on non-host participant.");
 
@@ -286,11 +290,13 @@ namespace Outernet.LBEToolkit.StateSynchronization
                     }
                 }
 
+                Debug.Log("EP: SENDING INITIAL SYNC");
                 _client.SendEvent(_initSyncStream.ToArray(), true, new int[] { senderId }, topic);
                 _initSyncStream.SetLength(0);
             }
             else if (eventCode == INITIAL_SYNC_EVENT)
             {
+                Debug.Log("EP: RECEIVED INITIAL SYNC");
                 if (senderId != _client.hostId)
                     throw new Exception("Received initial sync from a non-host participant.");
 
@@ -326,6 +332,8 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
                 synchronized = true;
                 _initialSyncCompletionSource.TrySetResult(true);
+
+                Debug.Log("EP: INITIAL SYNC COMPLETED");
             }
             else if (eventCode == INCREMENTAL_SYNC_EVENT)
             {
