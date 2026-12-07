@@ -187,6 +187,10 @@ namespace Outernet.LBEToolkit.StateSynchronization
             if (_client.playerId != hostId)
                 return;
 
+            _initializeStateForHost?.Invoke(synchronizationTarget);
+            localTimeOnInitialSync = Time.realtimeSinceStartupAsDouble;
+
+            synchronized = true;
             _initialSyncCompletionSource.TrySetResult(true);
 
             _requestInitialSyncCancellationSource?.Cancel();
@@ -321,7 +325,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
                 }
 
                 synchronized = true;
-                _initialSyncCompletionSource?.TrySetResult(true);
+                _initialSyncCompletionSource.TrySetResult(true);
             }
             else if (eventCode == INCREMENTAL_SYNC_EVENT)
             {
@@ -685,7 +689,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _requestInitialSyncCancellationSource?.Dispose();
             _requestInitialSyncCancellationSource = null;
 
-            _initialSyncCompletionSource?.TrySetCanceled();
+            _initialSyncCompletionSource.TrySetCanceled();
 
             foreach (var highFrequencyPrimitive in _highFrequencyPrimitives.Values.ToArray())
                 highFrequencyPrimitive.subscription.Dispose();
