@@ -31,23 +31,12 @@ namespace Outernet.LBEToolkit.StateSynchronization
         private string _mintEndpointUrl;
 
         private Room _room;
-        private Participant _host;
-        private Dictionary<Participant, int> _participantToId = new Dictionary<Participant, int>();
-        private Dictionary<int, Participant> _idToParticipant = new Dictionary<int, Participant>();
+        private string _host;
+        private Dictionary<string, int> _participantToId = new Dictionary<string, int>();
+        private Dictionary<int, string> _idToParticipant = new Dictionary<int, string>();
         private bool _connectionComplete;
 
         private readonly int MAX_MESSAGE_BYTES = 12000;
-        private ushort nextFragmentedMessageId = 1;
-
-        private Dictionary<(Participant sender, ushort id), FragmentedMessageData> _pendingFragmentedMessages =
-            new Dictionary<(Participant sender, ushort id), FragmentedMessageData>();
-
-        private class FragmentedMessageData
-        {
-            public Participant participant;
-            public ushort id;
-            public byte[][] fragments;
-        }
 
         public SelfHostedLiveKitClient(string url)
         {
@@ -58,11 +47,11 @@ namespace Outernet.LBEToolkit.StateSynchronization
         {
             if (participant != _room.LocalParticipant &&
                 participant.Attributes.ContainsKey("completed-join") &&
-                !_participantToId.ContainsKey(participant))
+                !_participantToId.ContainsKey(participant.Identity))
             {
                 var id = int.Parse(participant.Attributes["id"]);
-                _participantToId.Add(participant, id);
-                _idToParticipant.Add(id, participant);
+                _participantToId.Add(participant.Identity, id);
+                _idToParticipant.Add(id, participant.Identity);
                 onPlayerEnteredRoom?.Invoke(id);
             }
         }
@@ -71,21 +60,21 @@ namespace Outernet.LBEToolkit.StateSynchronization
         {
             if (participant != _room.LocalParticipant &&
                 participant.Attributes.ContainsKey("completed-join") &&
-                !_participantToId.ContainsKey(participant))
+                !_participantToId.ContainsKey(participant.Identity))
             {
                 var id = int.Parse(participant.Attributes["id"]);
-                _participantToId.Add(participant, id);
-                _idToParticipant.Add(id, participant);
+                _participantToId.Add(participant.Identity, id);
+                _idToParticipant.Add(id, participant.Identity);
                 onPlayerEnteredRoom?.Invoke(id);
             }
         }
 
         private void HandleParticipantDiconnected(Participant participant)
         {
-            if (!_participantToId.TryGetValue(participant, out var id))
+            if (!_participantToId.TryGetValue(participant.Identity, out var id))
                 return;
 
-            _participantToId.Remove(participant);
+            _participantToId.Remove(participant.Identity);
             _idToParticipant.Remove(id);
 
             onPlayerLeftRoom?.Invoke(id);
@@ -106,41 +95,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             if (!_connectionComplete)
                 return;
 
-            var id = BitConverter.ToUInt16(data, 0);
-            var fragmentIndex = BitConverter.ToUInt16(data, 2);
-            var fragmentCount = BitConverter.ToUInt16(data, 4);
-            var buffer = new byte[data.Length - 6];
-
-            Buffer.BlockCopy(data, 6, buffer, 0, data.Length - 6);
-
-            if (id == 0)
-            {
-                // this isn't a fragment, the other two values will also be zeros
-                onEventReceived?.Invoke(_participantToId[participant], topic, buffer);
-            }
-            else
-            {
-                if (!_pendingFragmentedMessages.TryGetValue((participant, id), out var msg))
-                {
-                    msg = new FragmentedMessageData()
-                    {
-                        participant = participant,
-                        id = id,
-                        fragments = new byte[fragmentCount][]
-                    };
-
-                    _pendingFragmentedMessages.Add((participant, id), msg);
-                }
-
-                msg.fragments[fragmentIndex] = buffer;
-
-                if (msg.fragments.All(x => x != null))
-                {
-                    _pendingFragmentedMessages.Remove((participant, id));
-                    var fullMessage = msg.fragments.SelectMany(x => x).ToArray();
-                    onEventReceived?.Invoke(_participantToId[participant], topic, fullMessage);
-                }
-            }
+            onEventReceived?.Invoke(_participantToId[participant.Identity], topic, data);
         }
 
         private void HandleDisconnected(Room room, DisconnectReason reason)
@@ -163,7 +118,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             onLeftRoom?.Invoke();
         }
 
-        private bool TryGetHost(out Participant host, out int hostID)
+        private bool TryGetHost(out string host, out int hostID)
         {
             if (_idToParticipant.Count == 0)
             {
@@ -173,7 +128,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             }
 
             int foundID = int.MaxValue;
-            Participant foundHost = default;
+            string foundHost = default;
 
             foreach (var kvp in _idToParticipant)
             {
@@ -200,6 +155,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _room.ParticipantDisconnected += HandleParticipantDiconnected;
             _room.DataReceived += HandleDataReceived;
             _room.DisconnectedWithReason += HandleDisconnected;
+            _room.RegisterByteStreamHandler("large-events", HandleByteStream);
 
             var tokenProvider = TokenSource.Endpoint(_mintEndpointUrl, null);
 
@@ -230,18 +186,18 @@ namespace Outernet.LBEToolkit.StateSynchronization
             foreach (var participant in _room.RemoteParticipants.Values)
             {
                 if (!participant.Attributes.ContainsKey("completed-join") ||
-                    _participantToId.ContainsKey(participant))
+                    _participantToId.ContainsKey(participant.Identity))
                     continue;
 
                 int id = int.Parse(participant.Attributes["id"]);
 
-                _idToParticipant.Add(id, participant);
-                _participantToId.Add(participant, id);
+                _idToParticipant.Add(id, participant.Identity);
+                _participantToId.Add(participant.Identity, id);
             }
 
             playerId = int.Parse(_room.LocalParticipant.Attributes["id"]);
-            _idToParticipant.Add(playerId, _room.LocalParticipant);
-            _participantToId.Add(_room.LocalParticipant, playerId);
+            _idToParticipant.Add(playerId, _room.LocalParticipant.Identity);
+            _participantToId.Add(_room.LocalParticipant.Identity, playerId);
 
             // There are no participants in the room yet, we're the host
             if (!TryGetHost(out var host, out var currentHostID))
@@ -256,6 +212,21 @@ namespace Outernet.LBEToolkit.StateSynchronization
             onJoinedRoom?.Invoke();
         }
 
+        private void HandleByteStream(ByteStreamReader reader, string identity)
+            => HandleByteStreamTask(reader, identity).Forget();
+
+        private async UniTask HandleByteStreamTask(ByteStreamReader reader, string identity)
+        {
+            var readInstruction = reader.ReadAll();
+            await readInstruction;
+
+            if (!connected)
+                return;
+
+            var customTopic = reader.Info.Attributes["custom-topic"];
+            onEventReceived?.Invoke(_participantToId[identity], customTopic, readInstruction.Bytes);
+        }
+
         public UniTask Disconnect()
         {
             Debug.Log("EP: DISCONNECTING");
@@ -268,9 +239,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
             if (!connected)
                 throw new Exception("Not connected");
 
-            Debug.Log("EP: SENDING TO\n" + string.Join("\n", targets.Select(x => _idToParticipant[x].Identity).ToArray()));
+            Debug.Log("EP: SENDING TO\n" + string.Join("\n", targets.Select(x => _idToParticipant[x]).ToArray()));
 
-            SendEventInternal(data, targets.Select(x => _idToParticipant[x].Identity).ToArray(), reliable, topic);
+            SendEventInternal(data, targets.Select(x => _idToParticipant[x]).ToArray(), reliable, topic);
         }
 
         public void SendEvent(byte[] data, bool reliable, SyncTarget target, string topic = null)
@@ -283,15 +254,15 @@ namespace Outernet.LBEToolkit.StateSynchronization
             switch (target)
             {
                 case SyncTarget.All:
-                    targets = _participantToId.Keys.Select(x => x.Identity).ToArray();
+                    targets = _participantToId.Keys.ToArray();
                     break;
 
                 case SyncTarget.Others:
-                    targets = _participantToId.Keys.Where(x => x.Identity != _room.LocalParticipant.Identity).Select(x => x.Identity).ToArray();
+                    targets = _participantToId.Keys.Where(x => x != _room.LocalParticipant.Identity).ToArray();
                     break;
 
                 case SyncTarget.Server:
-                    targets = new string[] { _host.Identity };
+                    targets = new string[] { _host };
                     break;
 
                 default:
@@ -305,40 +276,27 @@ namespace Outernet.LBEToolkit.StateSynchronization
         {
             if (data.Length >= MAX_MESSAGE_BYTES)
             {
-                //this message is too big, we'll have to fragment it
-                var fragmentCount = Mathf.FloorToInt(data.Length / (float)MAX_MESSAGE_BYTES);
-                var id = nextFragmentedMessageId;
-
-                nextFragmentedMessageId = nextFragmentedMessageId == ushort.MaxValue ? (ushort)0 : (ushort)(nextFragmentedMessageId + 1);
-
-                if (fragmentCount >= ushort.MaxValue)
-                    throw new Exception($"Message too large. Message size is {data.Length}. Max size is 7864200000.");
-
-                for (int i = 0; i < fragmentCount; i++)
-                    _room.LocalParticipant.PublishData(FragmentAndAddHeader(id, (ushort)i, (ushort)fragmentCount, data, i * MAX_MESSAGE_BYTES, MAX_MESSAGE_BYTES), targets, reliable, topic);
-
-                if (data.Length == fragmentCount * MAX_MESSAGE_BYTES)
-                    return;
-
-                _room.LocalParticipant.PublishData(FragmentAndAddHeader(id, (ushort)fragmentCount, (ushort)fragmentCount, data, fragmentCount * MAX_MESSAGE_BYTES, data.Length - (fragmentCount * MAX_MESSAGE_BYTES)), targets, reliable, topic);
+                SendEventAsFile(data, targets, topic).Forget();
             }
             else
             {
-                _room.LocalParticipant.PublishData(FragmentAndAddHeader(0, 0, 0, data, 0, data.Length), targets, reliable, topic);
+                _room.LocalParticipant.PublishData(data, targets, reliable, topic);
             }
         }
 
-        private byte[] FragmentAndAddHeader(ushort id, ushort fragmentIndex, ushort fragmentCount, byte[] source, int offset, int length)
+        private async UniTask SendEventAsFile(byte[] data, string[] targets, string topic)
         {
-            byte[] result = new byte[length + 6];
-            result[0] = (byte)(id & 0xFF);
-            result[1] = (byte)((id >> 8) & 0xFF);
-            result[2] = (byte)(fragmentIndex & 0xFF);
-            result[3] = (byte)((fragmentIndex >> 8) & 0xFF);
-            result[4] = (byte)(fragmentCount & 0xFF);
-            result[5] = (byte)((fragmentCount >> 8) & 0xFF);
-            Buffer.BlockCopy(source, offset, result, 6, length);
-            return result;
+            var filePath = Path.Join(Application.dataPath, DateTime.UtcNow.ToString("yyyyMMddHHmmssfffffff"));
+            File.WriteAllBytes(filePath, data);
+            var options = new LiveKit.StreamByteOptions()
+            {
+                Topic = "large-events",
+                Attributes = new Dictionary<string, string>() { { "custom-topic", topic } }
+            };
+
+            options.DestinationIdentities.AddRange(targets);
+            await _room.LocalParticipant.SendFile(filePath, options);
+            File.Delete(filePath);
         }
 
         public void Dispose()
