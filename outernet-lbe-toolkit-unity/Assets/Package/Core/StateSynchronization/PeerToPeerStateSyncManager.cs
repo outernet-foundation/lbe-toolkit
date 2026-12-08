@@ -670,7 +670,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
         public void RemoveHighFrequencyPrimitive(string relativePath)
         {
             var absolutePath = relativePath.StartsWith("/") ? $"{synchronizationTarget.nodePath}{relativePath}" : $"{synchronizationTarget.nodePath}/{relativePath}";
-            var id = _localHighFrequencyPrimitives[absolutePath];
+            if (!_localHighFrequencyPrimitives.TryGetValue(absolutePath, out var id))
+                return;
+
             _localHighFrequencyPrimitives.Remove(absolutePath);
             RemoveHighFrequencyPrimitiveInternal(id.ownerId, id.primitiveId, true);
         }

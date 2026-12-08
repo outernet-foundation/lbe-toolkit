@@ -20,12 +20,20 @@ namespace Outernet.LBEToolkit.Example
     {
         public struct MainUIProps
         {
-            public IValueObservable<string> roomName;
-            public IValueObservable<string> playerName;
-            public IValueObservable<Color> playerColor;
+            public IValueObservable<string> username;
+            public IValueObservable<string> password;
+            public IValueObservable<bool> loggedIn;
+            public IValueObservable<string> loginError;
+            public Action<string, string> onLoginSelected;
+
+            public IValueObservable<string> nickname;
             public IListObservable<TypedDropdownElementProps<Color>> playerColors;
-            public IValueObservable<ConnectionStatus> connectionStatus;
+            public IValueObservable<Color> playerColor;
+            public IValueObservable<string> roomName;
             public Action<string, string, Color> onJoinRoomSelected;
+
+            public IValueObservable<ConnectionStatus> connectionStatus;
+
             public Action onLeaveRoomSelected;
         }
 
@@ -41,43 +49,62 @@ namespace Outernet.LBEToolkit.Example
                             layout: FillParentProps(),
                             props: new() { style = { color = Value(new Color(0.17f, 0.17f, 0.17f, 1f)) } }
                         )),
-                        props.connectionStatus?.ObservableCreate(connectionStatus =>
-                        {
-                            switch (connectionStatus)
+                        Operators.ObservableCombineValues(
+                            props.loggedIn,
+                            props.connectionStatus,
+                            (loggedIn, connectionStatus) =>
                             {
-                                case ConnectionStatus.Disconnected:
-                                    return JoinRoomUI(
+                                if (!loggedIn)
+                                {
+                                    return LoginUI(
                                         layout: FillParentProps(),
                                         props: new()
                                         {
-                                            roomName = props.roomName,
-                                            playerName = props.playerName,
-                                            playerColor = props.playerColor,
-                                            playerColors = props.playerColors,
-                                            onJoinRoomSelected = props.onJoinRoomSelected
+                                            username = props.username,
+                                            password = props.password,
+                                            loginError = props.loginError,
+                                            onLoginSelected = props.onLoginSelected
                                         }
                                     );
+                                }
 
-                                case ConnectionStatus.Connecting:
-                                    return JoiningRoomUI(
-                                        layout: FillParentProps(),
-                                        props: new() { roomName = props.roomName }
-                                    );
+                                switch (connectionStatus)
+                                {
+                                    case ConnectionStatus.Disconnected:
+                                        return JoinRoomUI(
+                                            layout: FillParentProps(),
+                                            props: new()
+                                            {
+                                                roomName = props.roomName,
+                                                playerName = props.nickname,
+                                                playerColor = props.playerColor,
+                                                playerColors = props.playerColors,
+                                                onJoinRoomSelected = props.onJoinRoomSelected
+                                            }
+                                        );
 
-                                case ConnectionStatus.Connected:
-                                    return InRoomUI(
-                                        layout: FillParentProps(),
-                                        props: new()
-                                        {
-                                            roomName = props.roomName,
-                                            onLeaveSelected = () => props.onLeaveRoomSelected?.Invoke()
-                                        }
-                                    );
+                                    case ConnectionStatus.Connecting:
+                                        return JoiningRoomUI(
+                                            layout: FillParentProps(),
+                                            props: new() { roomName = props.roomName }
+                                        );
 
-                                default:
-                                    throw new Exception($"Unhandled connection status {connectionStatus}");
+                                    case ConnectionStatus.Connected:
+                                        return InRoomUI(
+                                            layout: FillParentProps(),
+                                            props: new()
+                                            {
+                                                roomName = props.roomName,
+                                                onLeaveSelected = () => props.onLeaveRoomSelected?.Invoke()
+                                            }
+                                        );
+
+                                    default:
+                                        throw new Exception($"Unhandled connection status {connectionStatus}");
+                                }
                             }
-                        })
+                        )
+                        .ObservableCreate(x => x) // do this so the menus will be destroyed when we navigate away
                     )
                 }
             );
@@ -95,6 +122,116 @@ namespace Outernet.LBEToolkit.Example
             control.gameObject.AddComponent<TrackedDeviceGraphicRaycaster>();
 
             return control;
+        }
+
+        public struct LoginUIProps
+        {
+            public IValueObservable<string> username;
+            public IValueObservable<string> password;
+            public IValueObservable<bool> loggedIn;
+            public IValueObservable<string> loginError;
+            public Action<string, string> onLoginSelected;
+        }
+
+        public static IControl LoginUI(LoginUIProps props = default, LayoutProps layout = default, ElementProps element = default)
+        {
+            var usernameInternal = new ObservableValue<string>();
+            var passwordInternal = new ObservableValue<string>();
+
+            element.bindings.Add(
+                props.username?.Subscribe(x => usernameInternal.value = x),
+                props.password?.Subscribe(x => passwordInternal.value = x)
+            );
+
+            return VerticalLayout(
+                layout: layout,
+                element: element,
+                props: new()
+                {
+                    childAlignment = Value(TextAnchor.MiddleCenter),
+                    childControlWidth = Value(true),
+                    childControlHeight = Value(true),
+                    children = List(VerticalLayout(
+                        layout: new()
+                        {
+                            flexibleWidth = Value(0f),
+                            preferredWidth = Value(310f)
+                        },
+                        props: new()
+                        {
+                            childAlignment = Value(TextAnchor.MiddleCenter),
+                            childControlWidth = Value(true),
+                            childControlHeight = Value(true),
+                            children = List(
+                                LabeledProperty(new()
+                                {
+                                    label = Value("User"),
+                                    property = InputField(
+                                        layout: new()
+                                        {
+                                            preferredWidth = Value(200f),
+                                            flexibleWidth = Value(1f)
+                                        },
+                                        props: new()
+                                        {
+                                            value = usernameInternal,
+                                            onValueChanged = x => usernameInternal.value = x
+                                        }
+                                    )
+                                }),
+                                LabeledProperty(new()
+                                {
+                                    label = Value("Password"),
+                                    property = InputField(
+                                        layout: new()
+                                        {
+                                            preferredWidth = Value(200f),
+                                            flexibleWidth = Value(1f)
+                                        },
+                                        props: new()
+                                        {
+                                            contentType = Value(TMPro.TMP_InputField.ContentType.Password),
+                                            value = passwordInternal,
+                                            onValueChanged = x => passwordInternal.value = x
+                                        }
+                                    )
+                                }),
+                                VerticalLayout(
+                                    element: new() { active = props.loginError?.ObservableSelect(x => !string.IsNullOrEmpty(x)) },
+                                    layout: new() { flexibleWidth = Value(0f) },
+                                    props: new()
+                                    {
+                                        childControlWidth = Value(true),
+                                        childControlHeight = Value(true),
+                                        children = List(
+                                            Text(
+                                                layout: new() { flexibleWidth = Value(1f) },
+                                                props: new()
+                                                {
+                                                    value = props.loginError?.ObservableSelect(x => $"Error: {x}"),
+                                                    style = new()
+                                                    {
+                                                        color = Value(Color.red),
+                                                        textWrappingMode = Value(TMPro.TextWrappingModes.Normal)
+                                                    }
+                                                }
+                                            )
+                                        )
+                                    }
+                                ),
+                                Button(
+                                    layout: new() { flexibleWidth = Value(1f) },
+                                    props: new()
+                                    {
+                                        content = List(Text(new() { value = Value("Log In") })),
+                                        onClick = () => props.onLoginSelected?.Invoke(usernameInternal.value, passwordInternal.value)
+                                    }
+                                )
+                            )
+                        }
+                    ))
+                }
+            );
         }
 
         public struct JoinRoomUIProps
@@ -119,7 +256,8 @@ namespace Outernet.LBEToolkit.Example
             );
 
             return VerticalLayout(
-                layout: FillParentProps(),
+                element: element,
+                layout: layout,
                 props: new()
                 {
                     childAlignment = Value(TextAnchor.MiddleCenter),
@@ -154,7 +292,7 @@ namespace Outernet.LBEToolkit.Example
                                 }),
                                 LabeledProperty(new()
                                 {
-                                    label = Value("Player Name"),
+                                    label = Value("Nickname"),
                                     property = InputField(
                                         layout: new()
                                         {
@@ -170,7 +308,7 @@ namespace Outernet.LBEToolkit.Example
                                 }),
                                 LabeledProperty(new()
                                 {
-                                    label = Value("Player Color"),
+                                    label = Value("Color"),
                                     property = TypedDropdown<Color>(
                                         layout: new()
                                         {
