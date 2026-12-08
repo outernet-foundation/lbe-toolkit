@@ -158,9 +158,6 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _room.RegisterByteStreamHandler("large-events", HandleByteStream);
 
             var tokenProvider = TokenSource.Endpoint(_mintEndpointUrl, null);
-
-            Debug.Log("EP: CONNECTING AS " + SystemInfo.deviceUniqueIdentifier);
-
             var fetchConnectionDetailsTask = tokenProvider.FetchConnectionDetails(new()
             {
                 RoomName = roomID,
@@ -229,7 +226,6 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         public UniTask Disconnect()
         {
-            Debug.Log("EP: DISCONNECTING");
             _room?.Disconnect();
             return UniTask.CompletedTask;
         }
@@ -238,8 +234,6 @@ namespace Outernet.LBEToolkit.StateSynchronization
         {
             if (!connected)
                 throw new Exception("Not connected");
-
-            Debug.Log("EP: SENDING TO\n" + string.Join("\n", targets.Select(x => _idToParticipant[x]).ToArray()));
 
             SendEventInternal(data, targets.Select(x => _idToParticipant[x]).ToArray(), reliable, topic);
         }
@@ -301,7 +295,6 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         public void Dispose()
         {
-            Debug.Log("EP: DISPOSING");
             _room?.Dispose();
             _room = null;
         }
