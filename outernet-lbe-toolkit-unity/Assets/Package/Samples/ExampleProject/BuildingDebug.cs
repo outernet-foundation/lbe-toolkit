@@ -19,6 +19,7 @@ public class BuildingDebug : MonoBehaviour
     public string password;
     public double3 ecefPosition;
     public quaternion ecefRotation;
+    public double radius;
     public Material material;
 
     private CancellationTokenSource _loadCancellationTokenSource;
@@ -39,6 +40,9 @@ public class BuildingDebug : MonoBehaviour
     private quaternion _loadedEcefRotation;
 
     [SerializeField, HideInInspector]
+    private double _loadedRadius;
+
+    [SerializeField, HideInInspector]
     private Mesh _buildingMesh;
 
     private void OnValidate()
@@ -48,18 +52,19 @@ public class BuildingDebug : MonoBehaviour
             username == _loadedUsername &&
             password == _loadedPassword &&
             Equals(ecefPosition, _loadedEcefPosition) &&
-            Equals(ecefRotation, _loadedEcefRotation)
+            Equals(ecefRotation, _loadedEcefRotation) &&
+            radius == _loadedRadius
         )
         {
             return;
         }
-
 
         _loadedUrl = url;
         _loadedUsername = username;
         _loadedPassword = password;
         _loadedEcefPosition = ecefPosition;
         _loadedEcefRotation = ecefRotation;
+        _loadedRadius = radius;
 
         _loadCancellationTokenSource?.Cancel();
         _loadCancellationTokenSource?.Dispose();
@@ -86,7 +91,7 @@ public class BuildingDebug : MonoBehaviour
         var api = new BuildingsAPI(url, username, password);
         var latLonHeight = Wgs84ElipsoidUtility.EcefToLatLonHeight(ecefPosition.x, ecefPosition.y, ecefPosition.z);
 
-        var candidates = await api.GetCandidates(latLonHeight.Latitude, latLonHeight.Longitude, latLonHeight.Height, 0);
+        var candidates = await api.GetCandidates(latLonHeight.Latitude, latLonHeight.Longitude, latLonHeight.Height, radius);
         cancellationToken.ThrowIfCancellationRequested();
 
         var candidateIds = candidates.buildings.Select(x => x.id).ToArray();

@@ -39,10 +39,17 @@ namespace Outernet.LBEToolkit.Example
         public void Setup(int ownerId)
         {
             var state = ExampleLBE.State.synchronizedState.players[ownerId];
+            var isMine = ExampleLBE.State.playerId.ObservableSelect(x => x == ownerId);
+
             _subscriptions = new ComposedDisposable(
                 state.position.Subscribe(x => _targetPosition = x),
                 state.rotation.Subscribe(x => _targetRotation = x),
-                ExampleLBE.State.playerId.Subscribe(x => _isMine = x == ownerId),
+                isMine.Subscribe(x =>
+                {
+                    _isMine = x;
+                    nametag.gameObject.SetActive(!x);
+                    arrow.gameObject.SetActive(!x);
+                }),
                 state.name.Subscribe(name => nametag.text = name),
                 state.color.Subscribe(color =>
                 {

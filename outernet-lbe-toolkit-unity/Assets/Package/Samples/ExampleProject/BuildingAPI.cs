@@ -11,6 +11,7 @@ namespace Outernet.MakeItSing.ClickableBuildings
         public double lon;
         public double height;
         public double accuracy_h_m;
+        public double radius;
     }
 
     public struct GetCandidatesResponse
@@ -170,8 +171,8 @@ namespace Outernet.MakeItSing.ClickableBuildings
             return Convert.ToBase64String(plainTextBytes);
         }
 
-        public UniTask<GetCandidatesResponse> GetCandidates(double lat, double lon, double height, double accuracy)
-            => POST<GetCandidatesResponse>($"{url}/candidates", new GetCandidatesRequest() { lat = lat, lon = lon, height = height, accuracy_h_m = accuracy }, new() { { "Authorization", $"Basic {GetEncodedCredentials()}" } });
+        public UniTask<GetCandidatesResponse> GetCandidates(double lat, double lon, double height, double radius, double accuracy = 0)
+            => POST<GetCandidatesResponse>($"{url}/candidates", new GetCandidatesRequest() { lat = lat, lon = lon, height = height, accuracy_h_m = accuracy, radius = radius }, new() { { "Authorization", $"Basic {GetEncodedCredentials()}" } });
 
         public UniTask<GetGeometryMetadataResponse[]> GetGeometryMetadata(string[] ids)
             => POST<GetGeometryMetadataResponse[]>($"{url}/building-geometry-metadata", new GetGeometryMetadataRequest() { ids = ids }, new() { { "Authorization", $"Basic {GetEncodedCredentials()}" } });

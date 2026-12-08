@@ -113,16 +113,28 @@ namespace Outernet.LBEToolkit.Example
 
             _subscriptions = new ComposedDisposable(
                 _state.color.Subscribe(SetColor),
-                _state.ownerId.Subscribe(x =>
+                Operators.ObservableCombineValues(ExampleLBE.State.playerId, _state.ownerId).Subscribe(x =>
                 {
-                    if (x != 0)
-                        transform.parent = ExampleLBE.ReferenceFrame; // if we're being grabbed remotely, coordinates will be relative to the reference frame
-                }),
-                Operators.ObservableCombineValues(
-                    ExampleLBE.State.playerId,
-                    _state.ownerId,
-                    (playerId, ownerId) => playerId == ownerId
-                ).Subscribe(x => _isMine = x)
+                    if (x.Item1 == x.Item2)
+                    {
+                        _isMine = true;
+
+                        ExampleLBE.AddHighFrequencyPrimitive(_state.localPosition, 16);
+                        ExampleLBE.AddHighFrequencyPrimitive(_state.localRotation, 16);
+                        ExampleLBE.AddHighFrequencyPrimitive(_state.localScale, 16);
+                    }
+                    else
+                    {
+                        _isMine = false;
+
+                        ExampleLBE.RemoveHighFrequencyPrimitive(_state.localPosition);
+                        ExampleLBE.RemoveHighFrequencyPrimitive(_state.localRotation);
+                        ExampleLBE.RemoveHighFrequencyPrimitive(_state.localScale);
+
+                        if (x.Item2 != 0)
+                            transform.parent = ExampleLBE.ReferenceFrame; // if we're being grabbed remotely, coordinates will be relative to the reference frame
+                    }
+                })
             );
         }
 

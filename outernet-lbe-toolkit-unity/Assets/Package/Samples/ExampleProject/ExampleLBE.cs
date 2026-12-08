@@ -13,6 +13,9 @@ using Unity.Mathematics;
 using Nessle;
 
 using static Nessle.Props;
+using PlaceframeApiClient.Api;
+using System.Net.Http;
+using PlaceframeApiClient.Client;
 
 namespace Outernet.LBEToolkit.Example
 {
@@ -28,7 +31,6 @@ namespace Outernet.LBEToolkit.Example
         [ToggleGroup(nameof(runInOfflineMode), invert: true, disable: true)]
         public string apiUrl;
 
-        public AuthorizationProvider authorizationProvider;
         public CameraProviderComponent cameraProvider;
         public LocalizationMapProviderComponent localizationMapProvider;
         public SceneViewManager sceneViewManager;
@@ -61,36 +63,6 @@ namespace Outernet.LBEToolkit.Example
             State = new ExampleState();
             State.Initialize(ObservationDefaults.DefaultObservationContext, new DefaultLogger());
 
-            if (runInOfflineMode)
-            {
-                _realtimeClient = new OfflineRealtimeClient();
-            }
-            else
-            {
-                _realtimeClient = new SelfHostedLiveKitClient(apiUrl);
-                VisualPositioningSystem.OnEcefToUnityWorldTransformUpdated += HandleEcefToUnityWorldTransformChanged;
-                InitializeVPS().Forget();
-            }
-
-            _realtimeClient.onHostChanged += x => State.hostId.value = x;
-            _realtimeClient.onPlayerLeftRoom += x => State.synchronizedState.players.Remove(x);
-            _realtimeClient.onDisconnectedUnexpectedly += reason =>
-            {
-                if (State.shouldBeConnectedToRoom.value)
-                {
-                    ExecuteTransaction(() =>
-                    {
-                        State.playerId.Reset();
-                        State.hostId.Reset();
-                        State.synchronizedState.Reset();
-                        State.connectedToRoom.Reset();
-                        State.connectionError.value = $"Disconnected unexpectedly. Reason: {reason}";
-                    });
-                }
-            };
-
-            _stateSyncManager = new PeerToPeerStateSyncManager<SynchronizedState>(State.synchronizedState, _realtimeClient, "example", _ => sceneViewManager.WriteInitialState());
-
             _subscriptions = new ComposedDisposable(
 
                 State.shouldBeConnectedToRoom.Subscribe(shouldBeConnectedToRoom =>
@@ -108,9 +80,10 @@ namespace Outernet.LBEToolkit.Example
             );
 
             State.roomName.value = "Example";
-            State.playerName.value = "Player";
             State.playerColor.value = Color.red;
             State.menuOpen.value = true;
+
+            VisualPositioningSystem.OnEcefToUnityWorldTransformUpdated += HandleEcefToUnityWorldTransformChanged;
 
             var mainUITransform = State.menuOpen.ObservableSelect(
                 open =>
@@ -138,8 +111,24 @@ namespace Outernet.LBEToolkit.Example
                 element: new() { active = State.menuOpen },
                 props: new()
                 {
+                    username = State.username,
+                    password = State.password,
+                    loggedIn = State.loginStatus.ObservableSelect(x => x == LoginStatus.LoggedIn),
+                    loginError = Operators.ObservableCombineValues(
+                        State.loginStatus, State.loginError,
+                        (status, error) => status == LoginStatus.Error ? error : null
+                    ),
+                    onLoginSelected = (username, password) =>
+                    {
+                        State.username.value = username;
+                        State.password.value = password;
+                        LogInAndInitialize(apiUrl, username, password).Forget();
+                    },
+                    nickname = Operators.ObservableCombineValues(
+                        State.username, State.nickname,
+                        (username, nickname) => string.IsNullOrEmpty(nickname) ? username : nickname
+                    ),
                     roomName = State.roomName,
-                    playerName = State.playerName,
                     playerColor = State.playerColor,
                     playerColors = List(playerColors.Select(x => new ExampleUI.TypedDropdownElementProps<Color>() { label = Value(x.name), value = x.color })),
                     connectionStatus = Operators.ObservableCombineValues(
@@ -159,7 +148,7 @@ namespace Outernet.LBEToolkit.Example
                     onJoinRoomSelected = (room, name, color) =>
                     {
                         State.roomName.value = room;
-                        State.playerName.value = name;
+                        State.nickname.value = name;
                         State.playerColor.value = color;
                         State.shouldBeConnectedToRoom.value = true;
                     },
@@ -170,7 +159,7 @@ namespace Outernet.LBEToolkit.Example
 
         private void Update()
         {
-            if (_stateSyncManager.synchronized)
+            if (_stateSyncManager?.synchronized ?? false)
             {
                 _stateSyncManager.SendIncrementalSync();
                 _stateSyncManager.SendHighFrequencySync();
@@ -190,27 +179,116 @@ namespace Outernet.LBEToolkit.Example
             _realtimeClient = null;
         }
 
-        private async UniTask InitializeVPS()
+        private async UniTask LogInAndInitialize(string backendUrl, string username, string password)
         {
-            if (VisualPositioningSystem.Initialized)
-                throw new Exception("VisualPositioningSystem has already been initialized!");
+            State.loginStatus.value = LoginStatus.LoggingIn;
 
-            await UniTask.WaitUntil(() => authorizationProvider.authorized);
+#if UNITY_EDITOR
+            if (runInOfflineMode)
+            {
+                _realtimeClient = new OfflineRealtimeClient();
+            }
+            else
+            {
+#endif
+                if (VisualPositioningSystem.Initialized)
+                    throw new Exception("VisualPositioningSystem has already been initialized!");
 
-            VisualPositioningSystem.Initialize(
-                apiUrl,
-                cameraProvider,
-                Debug.Log,
-                Debug.LogWarning,
-                Debug.LogError,
-                httpMessageHandler: authorizationProvider.httpMessageHandler
-            );
+                try
+                {
+                    var api = new DefaultApi(
+                        new HttpClient(new HttpClientHandler())
+                        {
+                            BaseAddress = new Uri(backendUrl),
+                            Timeout = TimeSpan.FromSeconds(15),
+                        },
+                        new Configuration { BasePath = backendUrl, Timeout = TimeSpan.FromSeconds(15) }
+                    );
 
-            VisualPositioningSystem.SetLocalizationMaps(localizationMapProvider.maps.ToArray());
-            VisualPositioningSystem.StartLocalizing(localizationInterval);
+                    var serverInfo = await api.GetServerInfoAsync();
+                    var httpHandler = default(HttpMessageHandler);
 
-            localizationMapProvider.onMapAdded += VisualPositioningSystem.AddLocalizationMap;
-            localizationMapProvider.onMapRemoved += VisualPositioningSystem.RemoveLocalizationMap;
+                    if (serverInfo.AuthMode == PlaceframeApiClient.Model.ServerInfo.AuthModeEnum.Disabled)
+                    {
+                        httpHandler = new AnonymousIdentityHttpHandler(SystemInfo.deviceUniqueIdentifier) { InnerHandler = new HttpClientHandler() };
+                    }
+                    else
+                    {
+
+                        var handler = new TokenServerHttpHandler(
+                            Debug.Log,
+                            Debug.LogWarning,
+                            Debug.LogError
+                        );
+
+                        await handler.Login(
+                            serverInfo.TokenUrl,
+                            serverInfo.Audience,
+                            username,
+                            password
+                        );
+
+                        httpHandler = handler;
+                    }
+
+                    VisualPositioningSystem.Initialize(
+                        apiUrl,
+#if UNITY_EDITOR
+                        new NoOpCameraProvider(),
+#else
+                        cameraProvider,
+#endif
+                        Debug.Log,
+                        Debug.LogWarning,
+                        Debug.LogError,
+                        httpMessageHandler: httpHandler
+                    );
+
+                    VisualPositioningSystem.StartLocalizing(localizationInterval);
+                    VisualPositioningSystem.SetLocalizationMaps(localizationMapProvider.maps.ToArray());
+
+                    localizationMapProvider.onMapAdded += VisualPositioningSystem.AddLocalizationMap;
+                    localizationMapProvider.onMapRemoved += VisualPositioningSystem.RemoveLocalizationMap;
+
+                    _realtimeClient = new SelfHostedLiveKitClient(apiUrl);
+                }
+                catch (Exception exc)
+                {
+                    State.loginError.value = exc.Message;
+                    State.loginStatus.value = LoginStatus.Error;
+                    throw;
+                }
+#if UNITY_EDITOR
+            }
+#endif
+
+            State.loginStatus.value = LoginStatus.LoggedIn;
+
+            _realtimeClient.onHostChanged += x => State.hostId.value = x;
+            _realtimeClient.onPlayerLeftRoom += x =>
+            {
+                var playerData = State.synchronizedState.players[x];
+                State.synchronizedState.players.Remove(x);
+                RemoveHighFrequencyPrimitive(playerData.position);
+                RemoveHighFrequencyPrimitive(playerData.rotation);
+            };
+
+            _realtimeClient.onDisconnectedUnexpectedly += reason =>
+            {
+                if (State.shouldBeConnectedToRoom.value)
+                {
+                    ExecuteTransaction(() =>
+                    {
+                        State.playerId.Reset();
+                        State.hostId.Reset();
+                        State.synchronizedState.Reset();
+                        State.connectedToRoom.Reset();
+                        State.connectionError.value = $"Disconnected unexpectedly. Reason: {reason}";
+                    });
+                }
+            };
+
+            _stateSyncManager = new PeerToPeerStateSyncManager<SynchronizedState>(State.synchronizedState, _realtimeClient, "example", _ => sceneViewManager.WriteInitialState());
         }
 
         private void HandleEcefToUnityWorldTransformChanged()
@@ -282,7 +360,7 @@ namespace Outernet.LBEToolkit.Example
                     State.connectedToRoom.value = true;
 
                     var playerData = State.synchronizedState.players.Add(State.playerId.value);
-                    playerData.name.value = State.playerName.value;
+                    playerData.name.value = State.nickname.value;
                     playerData.color.value = State.playerColor.value;
                 });
 

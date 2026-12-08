@@ -3,11 +3,24 @@ using UnityEngine;
 
 namespace Outernet.LBEToolkit.Example
 {
+    public enum LoginStatus
+    {
+        NotLoggedIn,
+        LoggingIn,
+        LoggedIn,
+        Error
+    }
+
     public class ExampleState : StateObject
     {
-        public StateValue<string> roomName { get; private set; }
-        public StateValue<string> playerName { get; private set; }
+        public StateValue<string> username { get; private set; }
+        public StateValue<string> password { get; private set; }
+        public StateValue<string> loginError { get; private set; }
+        public StateValue<LoginStatus> loginStatus { get; private set; }
+
+        public StateValue<string> nickname { get; private set; }
         public StateValue<Color> playerColor { get; private set; }
+        public StateValue<string> roomName { get; private set; }
         public StateValue<bool> shouldBeConnectedToRoom { get; private set; }
         public StateValue<bool> connectedToRoom { get; private set; }
         public StateValue<string> connectionError { get; private set; }
