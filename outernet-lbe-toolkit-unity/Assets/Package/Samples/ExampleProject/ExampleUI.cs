@@ -25,6 +25,7 @@ namespace Outernet.LBEToolkit.Example
             public IValueObservable<bool> loggedIn;
             public IValueObservable<string> loginError;
             public Action<string, string> onLoginSelected;
+            public Action onLogOutSelected;
 
             public IValueObservable<string> nickname;
             public IListObservable<TypedDropdownElementProps<Color>> playerColors;
@@ -79,7 +80,8 @@ namespace Outernet.LBEToolkit.Example
                                                 playerName = props.nickname,
                                                 playerColor = props.playerColor,
                                                 playerColors = props.playerColors,
-                                                onJoinRoomSelected = props.onJoinRoomSelected
+                                                onJoinRoomSelected = props.onJoinRoomSelected,
+                                                onLogOutSelected = props.onLogOutSelected
                                             }
                                         );
 
@@ -241,6 +243,7 @@ namespace Outernet.LBEToolkit.Example
             public IValueObservable<Color> playerColor;
             public IListObservable<TypedDropdownElementProps<Color>> playerColors;
             public Action<string, string, Color> onJoinRoomSelected;
+            public Action onLogOutSelected;
         }
 
         public static IControl JoinRoomUI(JoinRoomUIProps props = default, LayoutProps layout = default, ElementProps element = default)
@@ -255,86 +258,117 @@ namespace Outernet.LBEToolkit.Example
                 props.playerColor?.Subscribe(x => playerColorInternal.value = x)
             );
 
-            return VerticalLayout(
+            return Control(
                 element: element,
                 layout: layout,
-                props: new()
-                {
-                    childAlignment = Value(TextAnchor.MiddleCenter),
-                    childControlWidth = Value(true),
-                    childControlHeight = Value(true),
-                    children = List(VerticalLayout(
+                children: List(
+                    VerticalLayout(
+                        layout: FillParentProps(),
+                        props: new()
+                        {
+                            childAlignment = Value(TextAnchor.MiddleCenter),
+                            childControlWidth = Value(true),
+                            childControlHeight = Value(true),
+                            children = List(VerticalLayout(
+                                layout: new()
+                                {
+                                    flexibleWidth = Value(0f),
+                                },
+                                props: new()
+                                {
+                                    childAlignment = Value(TextAnchor.UpperLeft),
+                                    childControlWidth = Value(true),
+                                    childControlHeight = Value(true),
+                                    children = List(
+                                        LabeledProperty(new()
+                                        {
+                                            label = Value("Room Name"),
+                                            property = InputField(
+                                                layout: new()
+                                                {
+                                                    preferredWidth = Value(200f),
+                                                    flexibleWidth = Value(1f)
+                                                },
+                                                props: new()
+                                                {
+                                                    value = roomNameInternal,
+                                                    onValueChanged = x => roomNameInternal.value = x
+                                                }
+                                            )
+                                        }),
+                                        LabeledProperty(new()
+                                        {
+                                            label = Value("Nickname"),
+                                            property = InputField(
+                                                layout: new()
+                                                {
+                                                    preferredWidth = Value(200f),
+                                                    flexibleWidth = Value(1f)
+                                                },
+                                                props: new()
+                                                {
+                                                    value = playerNameInternal,
+                                                    onValueChanged = x => playerNameInternal.value = x
+                                                }
+                                            )
+                                        }),
+                                        LabeledProperty(new()
+                                        {
+                                            label = Value("Color"),
+                                            property = TypedDropdown<Color>(
+                                                layout: new()
+                                                {
+                                                    preferredWidth = Value(200f),
+                                                    flexibleWidth = Value(1f)
+                                                },
+                                                props: new()
+                                                {
+                                                    value = playerColorInternal,
+                                                    options = props.playerColors,
+                                                    onValueChanged = x => playerColorInternal.value = x
+                                                }
+                                            )
+                                        }),
+                                        Button(
+                                            layout: new() { flexibleWidth = Value(1f) },
+                                            props: new()
+                                            {
+                                                content = List(Text(new() { value = Value("Join") })),
+                                                onClick = () => props.onJoinRoomSelected?.Invoke(roomNameInternal.value, playerNameInternal.value, playerColorInternal.value)
+                                            }
+                                        )
+                                    )
+                                }
+                            ))
+                        }
+                    ),
+                    Button(
                         layout: new()
                         {
-                            flexibleWidth = Value(0f),
+                            pivot = Value(Vector2.one),
+                            anchorMin = Value(Vector2.one),
+                            anchorMax = Value(Vector2.one),
+                            anchoredPosition = Value(new Vector2(-20, -20)),
+                            fitContentHorizontal = Value(UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize),
                         },
                         props: new()
                         {
-                            childAlignment = Value(TextAnchor.UpperLeft),
-                            childControlWidth = Value(true),
-                            childControlHeight = Value(true),
-                            children = List(
-                                LabeledProperty(new()
+                            onClick = () => props.onLogOutSelected?.Invoke(),
+                            background = new() { style = new() { color = Value(new Color(0.33f, 0, 0, 1)) } },
+                            content = List(
+                                Text(new()
                                 {
-                                    label = Value("Room Name"),
-                                    property = InputField(
-                                        layout: new()
-                                        {
-                                            preferredWidth = Value(200f),
-                                            flexibleWidth = Value(1f)
-                                        },
-                                        props: new()
-                                        {
-                                            value = roomNameInternal,
-                                            onValueChanged = x => roomNameInternal.value = x
-                                        }
-                                    )
-                                }),
-                                LabeledProperty(new()
-                                {
-                                    label = Value("Nickname"),
-                                    property = InputField(
-                                        layout: new()
-                                        {
-                                            preferredWidth = Value(200f),
-                                            flexibleWidth = Value(1f)
-                                        },
-                                        props: new()
-                                        {
-                                            value = playerNameInternal,
-                                            onValueChanged = x => playerNameInternal.value = x
-                                        }
-                                    )
-                                }),
-                                LabeledProperty(new()
-                                {
-                                    label = Value("Color"),
-                                    property = TypedDropdown<Color>(
-                                        layout: new()
-                                        {
-                                            preferredWidth = Value(200f),
-                                            flexibleWidth = Value(1f)
-                                        },
-                                        props: new()
-                                        {
-                                            value = playerColorInternal,
-                                            options = props.playerColors,
-                                            onValueChanged = x => playerColorInternal.value = x
-                                        }
-                                    )
-                                }),
-                                Button(
-                                    layout: new() { flexibleWidth = Value(1f) },
-                                    props: new()
+                                    value = Value("Log Out"),
+                                    style = new()
                                     {
-                                        content = List(Text(new() { value = Value("Join") })),
-                                        onClick = () => props.onJoinRoomSelected?.Invoke(roomNameInternal.value, playerNameInternal.value, playerColorInternal.value)
+                                        color = Value(Color.red),
+                                        margin = Value(new Vector4(5, 0, 5, 0))
                                     }
-                                )
+                                })
                             )
                         }
-                    ))
-                }
+                    )
+                )
             );
         }
 

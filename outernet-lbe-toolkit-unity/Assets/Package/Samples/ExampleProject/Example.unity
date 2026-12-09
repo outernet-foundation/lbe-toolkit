@@ -18226,7 +18226,6 @@ GameObject:
   m_Component:
   - component: {fileID: 539733310}
   - component: {fileID: 539733311}
-  - component: {fileID: 539733312}
   m_Layer: 0
   m_Name: Content
   m_TagString: Untagged
@@ -18953,48 +18952,6 @@ MonoBehaviour:
   - {fileID: 882085786}
   - {fileID: 1277107819}
   - {fileID: 830167366}
---- !u!114 &539733312
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 539733309}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f77e006c5863a9749b0ccf78696b43e8, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  url: https://static.211.70.47.78.clients.your-server.de/ClickableCityAPI/v0.0.3
-  username: citydemouser
-  password: b9665ffd-2320-489b-83f8-be49ea5691f5
-  ecefPosition:
-    x: 1334711.1761513005
-    y: -4650724.26076087
-    z: 4141757.1523371283
-  ecefRotation:
-    value:
-      x: 0.2343235
-      y: -0.3449853
-      z: 0.8634404
-      w: 0.2838104
-  radius: 500
-  material: {fileID: 2100000, guid: 76618f7490c40334fa7b685859587d2e, type: 2}
-  _loadedUrl: https://static.211.70.47.78.clients.your-server.de/ClickableCityAPI/v0.0.3
-  _loadedUsername: citydemouser
-  _loadedPassword: b9665ffd-2320-489b-83f8-be49ea5691f5
-  _loadedEcefPosition:
-    x: 1334711.1761513005
-    y: -4650724.26076087
-    z: 4141757.1523371283
-  _loadedEcefRotation:
-    value:
-      x: 0.2343235
-      y: -0.3449853
-      z: 0.8634404
-      w: 0.2838104
-  _loadedRadius: 500
-  _buildingMesh: {fileID: 852015076}
 --- !u!1001 &541784496
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -35417,9 +35374,9 @@ GameObject:
   - component: {fileID: 998282264}
   - component: {fileID: 998282274}
   - component: {fileID: 998282273}
-  - component: {fileID: 998282275}
   - component: {fileID: 998282276}
   - component: {fileID: 998282277}
+  - component: {fileID: 998282278}
   m_Layer: 0
   m_Name: App
   m_TagString: Untagged
@@ -35499,19 +35456,6 @@ MonoBehaviour:
     color: {r: 1, g: 0.4166667, b: 0, a: 1}
   - name: White
     color: {r: 1, g: 1, b: 1, a: 1}
---- !u!114 &998282275
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 998282262}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 35bb296680a75ed43ad92015dc40569f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  identity: anon
 --- !u!114 &998282276
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -35540,6 +35484,48 @@ MonoBehaviour:
   avatarViewPrefab: {fileID: 1215293768709585900, guid: f1db63a74048cb44da50a6108a22ebb4, type: 3}
   boxViewPrefab: {fileID: 194811016037890061, guid: acc936ceaa6be094da3fc8e07cc47cd0, type: 3}
   content: {fileID: 539733311}
+--- !u!114 &998282278
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 998282262}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f77e006c5863a9749b0ccf78696b43e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  url: https://static.211.70.47.78.clients.your-server.de/ClickableCityAPI/v0.0.3
+  username: citydemouser
+  password: b9665ffd-2320-489b-83f8-be49ea5691f5
+  ecefPosition:
+    x: 1334711.1761513005
+    y: -4650724.26076087
+    z: 4141757.1523371283
+  ecefRotation:
+    value:
+      x: 0.2343235
+      y: -0.3449853
+      z: 0.8634404
+      w: 0.2838104
+  radius: 500
+  material: {fileID: 2100000, guid: 76618f7490c40334fa7b685859587d2e, type: 2}
+  _loadedUrl: https://static.211.70.47.78.clients.your-server.de/ClickableCityAPI/v0.0.3
+  _loadedUsername: citydemouser
+  _loadedPassword: b9665ffd-2320-489b-83f8-be49ea5691f5
+  _loadedEcefPosition:
+    x: 1334711.1761513005
+    y: -4650724.26076087
+    z: 4141757.1523371283
+  _loadedEcefRotation:
+    value:
+      x: 0.2343235
+      y: -0.3449853
+      z: 0.8634404
+      w: 0.2838104
+  _loadedRadius: 500
+  _buildingMesh: {fileID: 852015076}
 --- !u!4 &998753075 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4704680125652811584, guid: acc936ceaa6be094da3fc8e07cc47cd0, type: 3}
