@@ -388,10 +388,20 @@ namespace Outernet.LBEToolkit.Example
                     childAlignment = Value(TextAnchor.MiddleCenter),
                     childControlWidth = Value(true),
                     childControlHeight = Value(true),
+                    spacing = Value(20f),
                     children = List(
                         Text(new()
                         {
                             value = props.roomName?.ObservableSelect(x => $"In Room {x}"),
+                            style = new()
+                            {
+                                verticalAlignment = Value(TMPro.VerticalAlignmentOptions.Capline),
+                                horizontalAlignment = Value(TMPro.HorizontalAlignmentOptions.Center)
+                            }
+                        }),
+                        Text(new()
+                        {
+                            value = props.roomName?.ObservableSelect(x => "Use the menu button to toggle this menu"),
                             style = new()
                             {
                                 verticalAlignment = Value(TMPro.VerticalAlignmentOptions.Capline),

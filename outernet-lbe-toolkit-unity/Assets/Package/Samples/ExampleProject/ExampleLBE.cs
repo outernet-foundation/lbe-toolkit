@@ -16,6 +16,7 @@ using static Nessle.Props;
 using PlaceframeApiClient.Api;
 using System.Net.Http;
 using PlaceframeApiClient.Client;
+using UnityEngine.InputSystem;
 
 namespace Outernet.LBEToolkit.Example
 {
@@ -51,11 +52,18 @@ namespace Outernet.LBEToolkit.Example
         private IRealtimeClient _realtimeClient;
         private PeerToPeerStateSyncManager<SynchronizedState> _stateSyncManager;
         private IDisposable _subscriptions;
+        private IDisposable _menu;
+
+        private InputAction _escapeAction = new InputAction(type: InputActionType.Button, binding: "<Keyboard>/escape");
+        private InputAction _magicLeapMenuButtonAction = new InputAction(type: InputActionType.Button, binding: "<MagicLeapController>/menu");
 
         private void Awake()
         {
             _instance = this;
             UIBuilder.primitives = primitiveSet;
+
+            _escapeAction.Enable();
+            _magicLeapMenuButtonAction.Enable();
 
             AddSerializers(); // Add serializers for value types that aren't supported out of the box
 
@@ -123,7 +131,7 @@ namespace Outernet.LBEToolkit.Example
                 }
             );
 
-            ExampleUI.MainUI(
+            _menu = ExampleUI.MainUI(
                 layout: new()
                 {
                     localPosition = mainUITransform.ObservableSelect(x => x.position),
@@ -181,6 +189,9 @@ namespace Outernet.LBEToolkit.Example
 
         private void Update()
         {
+            if (_magicLeapMenuButtonAction.WasPerformedThisFrame() || _escapeAction.WasPerformedThisFrame())
+                State.menuOpen.value = !State.menuOpen.value;
+
             if (_stateSyncManager?.synchronized ?? false)
             {
                 _stateSyncManager.SendIncrementalSync();
@@ -199,6 +210,8 @@ namespace Outernet.LBEToolkit.Example
 
             _realtimeClient?.Dispose();
             _realtimeClient = null;
+
+            _menu?.Dispose();
         }
 
         private async UniTask LogInAndInitialize(string backendUrl, string username, string password)
