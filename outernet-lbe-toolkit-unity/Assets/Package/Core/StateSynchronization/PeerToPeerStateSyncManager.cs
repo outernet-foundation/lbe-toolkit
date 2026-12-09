@@ -424,7 +424,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _highFrequencyPrimitives.Remove(id);
             _dirtyHighFrequencyPrimitives.Remove(highFrequencyPrimitiveData);
 
-            highFrequencyPrimitiveData.subscription.Dispose();
+            highFrequencyPrimitiveData.subscription?.Dispose();
 
             if (!sendEvent)
                 return;
