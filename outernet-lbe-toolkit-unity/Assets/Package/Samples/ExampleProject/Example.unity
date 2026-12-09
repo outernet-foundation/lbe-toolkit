@@ -35425,7 +35425,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   runInOfflineMode: 1
-  apiUrl: http://5.78.29.113:58080
   cameraProvider: {fileID: 998282273}
   localizationMapProvider: {fileID: 998282276}
   sceneViewManager: {fileID: 998282277}
@@ -71244,9 +71243,13 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 1546196216022118185, guid: 3ec6940ce4a115c43a800218f2bf785c, type: 3}
-      propertyPath: m_CastDistance
-      value: 100
+    - target: {fileID: 49276005100173827, guid: 3ec6940ce4a115c43a800218f2bf785c, type: 3}
+      propertyPath: m_MetaQuestLeftHandMesh
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 49276005100173827, guid: 3ec6940ce4a115c43a800218f2bf785c, type: 3}
+      propertyPath: m_MetaQuestRightHandMesh
+      value: 
       objectReference: {fileID: 0}
     - target: {fileID: 2884802395011194749, guid: 3ec6940ce4a115c43a800218f2bf785c, type: 3}
       propertyPath: m_Name
@@ -71291,18 +71294,6 @@ PrefabInstance:
     - target: {fileID: 2884802395011194750, guid: 3ec6940ce4a115c43a800218f2bf785c, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3359061099660687548, guid: 3ec6940ce4a115c43a800218f2bf785c, type: 3}
-      propertyPath: m_CastDistance
-      value: 100
-      objectReference: {fileID: 0}
-    - target: {fileID: 5488166918171901778, guid: 3ec6940ce4a115c43a800218f2bf785c, type: 3}
-      propertyPath: m_CastDistance
-      value: 100
-      objectReference: {fileID: 0}
-    - target: {fileID: 8387304485963051446, guid: 3ec6940ce4a115c43a800218f2bf785c, type: 3}
-      propertyPath: m_CastDistance
-      value: 100
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
