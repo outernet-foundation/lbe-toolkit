@@ -21,15 +21,14 @@ namespace Outernet.LBEToolkit.Example
 {
     public class ExampleLBE : MonoBehaviour
     {
+        private static string PLACEFRAME_URL = "http://5.78.29.113:58080";
+
         public static ExampleState State { get; private set; }
         public static Transform ReferenceFrame => _instance.transform;
 
         private static ExampleLBE _instance;
 
         public bool runInOfflineMode;
-
-        [ToggleGroup(nameof(runInOfflineMode), invert: true, disable: true)]
-        public string apiUrl;
 
         public CameraProviderComponent cameraProvider;
         public LocalizationMapProviderComponent localizationMapProvider;
@@ -63,6 +62,12 @@ namespace Outernet.LBEToolkit.Example
             State = new ExampleState();
             State.Initialize(ObservationDefaults.DefaultObservationContext, new DefaultLogger());
 
+            State.username.value = PlayerPrefs.GetString("username");
+            State.password.value = PlayerPrefs.GetString("password");
+
+            if (!string.IsNullOrEmpty(State.username.value) && !string.IsNullOrEmpty(State.password.value))
+                LogInAndInitialize(PLACEFRAME_URL, State.username.value, State.password.value).Forget();
+
             _subscriptions = new ComposedDisposable(
 
                 State.shouldBeConnectedToRoom.Subscribe(shouldBeConnectedToRoom =>
@@ -74,6 +79,22 @@ namespace Outernet.LBEToolkit.Example
                     else
                     {
                         Disconnect().Forget();
+                    }
+                }),
+
+                State.loginStatus.Subscribe(status =>
+                {
+                    if (status == LoginStatus.LoggedIn)
+                    {
+                        PlayerPrefs.SetString("username", State.username.value);
+                        PlayerPrefs.SetString("password", State.password.value);
+                        PlayerPrefs.Save();
+                    }
+                    else
+                    {
+                        PlayerPrefs.SetString("username", null);
+                        PlayerPrefs.SetString("password", null);
+                        PlayerPrefs.Save();
                     }
                 })
 
@@ -122,8 +143,9 @@ namespace Outernet.LBEToolkit.Example
                     {
                         State.username.value = username;
                         State.password.value = password;
-                        LogInAndInitialize(apiUrl, username, password).Forget();
+                        LogInAndInitialize(PLACEFRAME_URL, username, password).Forget();
                     },
+                    onLogOutSelected = () => State.loginStatus.value = LoginStatus.NotLoggedIn,
                     nickname = Operators.ObservableCombineValues(
                         State.username, State.nickname,
                         (username, nickname) => string.IsNullOrEmpty(nickname) ? username : nickname
@@ -232,7 +254,7 @@ namespace Outernet.LBEToolkit.Example
                     }
 
                     VisualPositioningSystem.Initialize(
-                        apiUrl,
+                        PLACEFRAME_URL,
 #if UNITY_EDITOR
                         new NoOpCameraProvider(),
 #else
@@ -250,7 +272,7 @@ namespace Outernet.LBEToolkit.Example
                     localizationMapProvider.onMapAdded += VisualPositioningSystem.AddLocalizationMap;
                     localizationMapProvider.onMapRemoved += VisualPositioningSystem.RemoveLocalizationMap;
 
-                    _realtimeClient = new SelfHostedLiveKitClient(apiUrl);
+                    _realtimeClient = new SelfHostedLiveKitClient(PLACEFRAME_URL);
                 }
                 catch (Exception exc)
                 {
