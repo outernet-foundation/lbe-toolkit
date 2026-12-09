@@ -12,7 +12,7 @@ dev = [
     "python-devkit>=0.1.0",
     "pytest>=8.0.0",
     "ruff>=0.14.11,<0.15",
-    "unity-devkit>=0.1.25",
+    "unity-devkit>=0.3.6",
 ]
 
 [tool.uv]
