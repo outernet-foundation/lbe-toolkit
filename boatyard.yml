@@ -1,9 +1,12 @@
-requires: ">=0.8"
+requires: ">=0.10"
 repository: ghcr.io/outernet-foundation/lbe-toolkit
 project_name: livekit-tier
 gateway_port: 8443
 platforms:
   - linux/amd64
+score_dir: stack/score
+compose_output_dir: stack/generated/compose
+secrets_output: stack/generated/secrets.txt
 base_images:
   UV_BASE_IMAGE: "ghcr.io/astral-sh/uv:{uv}-python3.13-trixie-slim"
   LIVEKIT_SERVER_IMAGE: "docker.io/livekit/livekit-server:v1.12.0"
