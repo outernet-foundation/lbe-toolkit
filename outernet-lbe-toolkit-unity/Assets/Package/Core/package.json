@@ -21,9 +21,9 @@
   "dependencies": {
     "com.fofx.stateful": "1.1.1-dev.94",
     "com.cysharp.unitask": "2.5.11",
-    "org.outernet.placeframe": "2.0.0-dev.1336",
-    "org.outernet.placeframe.auth": "2.0.0-dev.1336",
-    "org.outernet.placeframe.apiclient": "2.0.0-dev.1336",
+    "org.outernet.placeframe": "https://github.com/outernet-foundation/placeframe.git?path=/packages/unity/Placeframe/Assets/Package/Core#2e2237a848b76693e6500cc7c57977191bb3888c",
+    "org.outernet.placeframe.auth": "https://github.com/outernet-foundation/placeframe.git?path=/packages/unity/Placeframe/Assets/Package/Auth#2e2237a848b76693e6500cc7c57977191bb3888c",
+    "org.outernet.placeframe.apiclient": "https://github.com/outernet-foundation/placeframe.git?path=/packages/generated/csharp/api-client/src/PlaceframeApiClient#2e2237a848b76693e6500cc7c57977191bb3888c",
     "com.unity.mathematics": "1.3.2"
   }
 }
