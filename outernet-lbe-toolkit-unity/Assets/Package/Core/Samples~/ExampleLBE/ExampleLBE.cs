@@ -22,7 +22,7 @@ namespace Outernet.LBEToolkit.Example
 {
     public class ExampleLBE : MonoBehaviour
     {
-        private static string PLACEFRAME_URL = "http://5.78.29.113:58080";
+        private static string PLACEFRAME_URL = "https://randori.outernetfoundation.org";
 
         public static ExampleState State { get; private set; }
         public static Transform ReferenceFrame => _instance.transform;
@@ -254,7 +254,8 @@ namespace Outernet.LBEToolkit.Example
                             Debug.Log,
                             Debug.LogWarning,
                             Debug.LogError
-                        );
+                        )
+                        { InnerHandler = new HttpClientHandler() };
 
                         await handler.Login(
                             serverInfo.TokenUrl,
@@ -279,11 +280,19 @@ namespace Outernet.LBEToolkit.Example
                         httpMessageHandler: httpHandler
                     );
 
-                    VisualPositioningSystem.StartLocalizing(localizationInterval);
                     VisualPositioningSystem.SetLocalizationMaps(localizationMapProvider.maps.ToArray());
 
                     localizationMapProvider.onMapAdded += VisualPositioningSystem.AddLocalizationMap;
                     localizationMapProvider.onMapRemoved += VisualPositioningSystem.RemoveLocalizationMap;
+
+                    VisualPositioningSystem.StartLocalizing(localizationInterval);
+
+#if UNITY_EDITOR
+                    // apply the origin to the VPS directly for debugging purposes
+                    var changedBasis = LocationUtilities.ChangeBasisUnityFromEcef(originEcefPosition, originEcefRotation.ToDouble3x3());
+                    var mat = math.inverse(Double4x4.FromTranslationRotation(changedBasis.Item1, changedBasis.Item2));
+                    VisualPositioningSystem.SetEcefToUnityTransform(mat);
+#endif
 
                     _realtimeClient = new SelfHostedLiveKitClient(PLACEFRAME_URL);
                 }

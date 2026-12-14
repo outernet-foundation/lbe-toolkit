@@ -115,6 +115,9 @@ namespace Outernet.LBEToolkit.Example
                 _state.color.Subscribe(SetColor),
                 Operators.ObservableCombineValues(ExampleLBE.State.playerId, _state.ownerId).Subscribe(x =>
                 {
+                    if (x.Item1 == 0)
+                        return;
+
                     if (x.Item1 == x.Item2)
                     {
                         _isMine = true;

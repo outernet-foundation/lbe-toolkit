@@ -6607,56 +6607,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: acc936ceaa6be094da3fc8e07cc47cd0, type: 3}
---- !u!1 &393462597
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 393462599}
-  - component: {fileID: 393462598}
-  m_Layer: 0
-  m_Name: Shim
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &393462598
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 393462597}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e0436aaa3d6da4c4592cf68bb4224139, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  size: 3
-  radius: 4
-  count: 16
-  prefabBaseScale: 0.3
-  prefab: {fileID: 2141768410486944028, guid: acc936ceaa6be094da3fc8e07cc47cd0, type: 3}
-  generate: 0
---- !u!4 &393462599
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 393462597}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0.5, y: 0.5, z: 0.5, w: 0.5}
-  m_LocalPosition: {x: -20.4, y: 5.95, z: -5.81}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 90, z: 90}
 --- !u!1001 &395526536
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -17613,7 +17563,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c1e74d22a46ba2e469a6ce0a443e7958, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  runInOfflineMode: 1
+  runInOfflineMode: 0
   cameraProvider: {fileID: 998282273}
   localizationMapProvider: {fileID: 998282276}
   sceneViewManager: {fileID: 998282277}
@@ -33350,4 +33300,3 @@ SceneRoots:
   - {fileID: 1174793109}
   - {fileID: 5218598308607857822}
   - {fileID: 1106856701}
-  - {fileID: 393462599}
