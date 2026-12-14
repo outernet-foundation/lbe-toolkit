@@ -29,7 +29,7 @@
   "samples": [
     {
       "displayName": "Example LBE",
-      "description": "Contains a complete example location based experience",
+      "description": "Contains a complete example location based experience. Requirements: \nPlaceframe LiveKit: org.outernet.lbetoolkit.livekit\nNessle: com.fofx.nessle\nXR Interaction Toolkit: com.unity.xr.interaction.toolkit",
       "path": "Samples~/ExampleLBE"
     }
   ]
