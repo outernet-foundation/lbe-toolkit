@@ -184,7 +184,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         private void HandleHostChanged(int hostId)
         {
-            if (_client.playerId != hostId)
+            if (_client.playerId != hostId || synchronized)
                 return;
 
             _initializeStateForHost?.Invoke(synchronizationTarget);
