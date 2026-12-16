@@ -37,6 +37,12 @@ namespace Outernet.LBEToolkit
         [SerializeField, HideInInspector]
         private Mesh _buildingMesh;
 
+        private void Awake()
+        {
+            if (Application.isPlaying)
+                enabled = false;
+        }
+
         private void OnValidate()
         {
             if (
