@@ -1,0 +1,24 @@
+{
+  "name": "org.outernet.lbetoolkit.citymesh",
+  "version": "0.0.0+local",
+  "displayName": "LBE Toolkit - CityMesh",
+  "description": "Provides meshes for cities",
+  "unity": "6000.0",
+  "license": "MIT",
+  "author": {
+    "name": "Elliot Pjecha",
+    "email": "epjecha@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/outernet-foundation/lbe-toolkit",
+    "directory": "outernet-lbe-toolkit-unity/Assets/Package/CityMesh"
+  },
+  "dependencies": {
+    "com.cysharp.unitask": "2.5.11",
+    "org.outernet.lbetoolkit": "0.0.0+local",
+    "com.unity.cloud.gltfast": "6.15.1",
+    "org.outernet.placeframe": "2.0.0-dev.1336",
+    "com.unity.mathematics": "1.3.2"
+  }
+}

@@ -115,9 +115,9 @@
   <Project Path="Unity.XR.Interaction.Toolkit.Samples.StarterAssets.Editor.csproj" />
   <Project Path="Unity.XR.OpenXR.Features.MetaQuestSupport.csproj" />
   <Project Path="Unity.CollabProxy.Editor.csproj" />
+  <Project Path="com.outernet.lbetoolkit.citymesh.csproj" />
   <Project Path="Unity.RenderPipeline.Universal.ShaderLibrary.csproj" />
   <Project Path="UniTask.Editor.csproj" />
-  <Project Path="Assembly-CSharp.csproj" />
   <Project Path="Unity.XR.OpenXR.Features.RuntimeDebugger.csproj" />
   <Project Path="com.outernet.lbetoolkit.editor.csproj" />
   <Project Path="UnityEngine.SpatialTracking.csproj" />
@@ -145,7 +145,6 @@
   <Project Path="UnityEditor.SpatialTracking.csproj" />
   <Project Path="UniTask.Addressables.csproj" />
   <Project Path="Placeframe.Core.ARFoundation.csproj" />
-  <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="com.outernet.lbetoolkit.photon.csproj" />
   <Project Path="Unity.Collections.Editor.csproj" />
   <Project Path="UniTask.DOTween.csproj" />
