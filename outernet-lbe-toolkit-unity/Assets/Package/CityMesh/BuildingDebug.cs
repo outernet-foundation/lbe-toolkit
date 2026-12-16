@@ -11,7 +11,7 @@ using Placeframe.Core;
 
 namespace Outernet.LBEToolkit
 {
-    [ExecuteAlways]
+    [ExecuteInEditMode]
     public class BuildingDebug : MonoBehaviour
     {
         public string url = "https://randori.outernetfoundation.org/";
