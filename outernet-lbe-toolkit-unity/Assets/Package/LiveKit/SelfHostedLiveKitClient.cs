@@ -280,7 +280,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         private async UniTask SendEventAsFile(byte[] data, string[] targets, string topic)
         {
-            var filePath = Path.Join(Application.dataPath, DateTime.UtcNow.ToString("yyyyMMddHHmmssfffffff"));
+            var filePath = Path.Join(Application.temporaryCachePath, DateTime.UtcNow.ToString("yyyyMMddHHmmssfffffff"));
             File.WriteAllBytes(filePath, data);
             var options = new LiveKit.StreamByteOptions()
             {
