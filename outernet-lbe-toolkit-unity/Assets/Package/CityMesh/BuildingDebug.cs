@@ -83,7 +83,7 @@ namespace Outernet.LBEToolkit
         private async UniTask<Mesh> LoadBuildings(string url, double3 ecefPosition, quaternion ecefRotation, CancellationToken cancellationToken = default)
         {
             var api = new CityMeshApi(url);
-            var latLonHeight = Wgs84ElipsoidUtility.EcefToLatLonHeight(ecefPosition.x, ecefPosition.y, ecefPosition.z);
+            var latLonHeight = WGS84.EcefToCartographic(ecefPosition);
 
             var candidates = await api.GetCandidates(latLonHeight.Latitude, latLonHeight.Longitude, latLonHeight.Height, radius);
             cancellationToken.ThrowIfCancellationRequested();
