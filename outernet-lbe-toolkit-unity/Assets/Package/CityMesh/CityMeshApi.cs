@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Cysharp.Threading.Tasks;
 using UnityEngine.Networking;
 
@@ -89,6 +90,8 @@ namespace Outernet.LBEToolkit
     public class CityMeshApi
     {
         public string url;
+        private readonly string CITY_MESH_END_POINT = "ClickableCityAPI/v0.0.3";
+        private string _url => Path.Join(url, CITY_MESH_END_POINT);
 
         public CityMeshApi(string url)
         {
@@ -150,18 +153,18 @@ namespace Outernet.LBEToolkit
         }
 
         public UniTask<GetCandidatesResponse> GetCandidates(double lat, double lon, double height, double radius, double accuracy = 0)
-            => POST<GetCandidatesResponse>($"{url}/candidates", new GetCandidatesRequest() { lat = lat, lon = lon, height = height, accuracy_h_m = accuracy, radius = radius });
+            => POST<GetCandidatesResponse>($"{_url}/candidates", new GetCandidatesRequest() { lat = lat, lon = lon, height = height, accuracy_h_m = accuracy, radius = radius });
 
         public UniTask<GetGeometryMetadataResponse[]> GetGeometryMetadata(string[] ids)
-            => POST<GetGeometryMetadataResponse[]>($"{url}/building-geometry-metadata", new GetGeometryMetadataRequest() { ids = ids });
+            => POST<GetGeometryMetadataResponse[]>($"{_url}/building-geometry-metadata", new GetGeometryMetadataRequest() { ids = ids });
 
         public UniTask<GeometryMetadata> GetGeometryMetadata(string id)
-            => GET<GeometryMetadata>($"{url}/buildings/{id}/geometry-metadata");
+            => GET<GeometryMetadata>($"{_url}/buildings/{id}/geometry-metadata");
 
         public UniTask<UnityWebRequest> GetBuildingGeometry(string buildingId, string lod = "source")
-            => GET($"{url}/buildings/{buildingId}/geometry?lod={lod}&anchorPose=ECEF");
+            => GET($"{_url}/buildings/{buildingId}/geometry?lod={lod}&anchorPose=ECEF");
 
         public UniTask<UnityWebRequest> GetBuildingGlb(string sha256)
-            => GET($"{url}/artifacts/sha256/{sha256}.glb");
+            => GET($"{_url}/artifacts/sha256/{sha256}.glb");
     }
 }

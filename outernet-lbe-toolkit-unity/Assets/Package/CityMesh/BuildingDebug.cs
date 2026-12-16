@@ -8,17 +8,16 @@ using System.Collections.Generic;
 using System;
 using GLTFast;
 using Placeframe.Core;
-using UnityEditor;
 
 namespace Outernet.LBEToolkit
 {
     [ExecuteAlways]
     public class BuildingDebug : MonoBehaviour
     {
-        public string url;
-        public double3 ecefPosition;
-        public quaternion ecefRotation;
-        public double radius;
+        public string url = "https://randori.outernetfoundation.org/";
+        public double3 ecefPosition = new double3(1334711.125, -4650724.5, 4141757.25);
+        public quaternion ecefRotation = new quaternion(0.2343235f, -0.3449853f, 0.8634404f, 0.2838104f);
+        public double radius = 200;
         public Material material;
 
         private CancellationTokenSource _loadCancellationTokenSource;
