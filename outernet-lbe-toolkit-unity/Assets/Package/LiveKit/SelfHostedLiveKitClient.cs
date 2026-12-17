@@ -44,19 +44,12 @@ namespace Outernet.LBEToolkit.StateSynchronization
         }
 
         private void HandleParticipantConnected(Participant participant)
-        {
-            if (participant != _room.LocalParticipant &&
-                participant.Attributes.ContainsKey("completed-join") &&
-                !_participantToId.ContainsKey(participant.Identity))
-            {
-                var id = int.Parse(participant.Attributes["id"]);
-                _participantToId.Add(participant.Identity, id);
-                _idToParticipant.Add(id, participant.Identity);
-                onPlayerEnteredRoom?.Invoke(id);
-            }
-        }
+            => MapParticipant(participant);
 
         private void HandleParticipantAttributesChanged(Participant participant)
+            => MapParticipant(participant);
+
+        private void MapParticipant(Participant participant)
         {
             if (participant != _room.LocalParticipant &&
                 participant.Attributes.ContainsKey("completed-join") &&
@@ -66,6 +59,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
                 _participantToId.Add(participant.Identity, id);
                 _idToParticipant.Add(id, participant.Identity);
                 onPlayerEnteredRoom?.Invoke(id);
+                UpdateHost();
             }
         }
 
@@ -79,6 +73,30 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
             onPlayerLeftRoom?.Invoke(id);
 
+            UpdateHost();
+        }
+
+        private void HandleReconnected(Room room)
+        {
+            if (_room != room)
+                return;
+
+            foreach (var participant in _room.RemoteParticipants.Values)
+                MapParticipant(participant);
+
+            ReapplyJoinAttributes(room).Forget();
+        }
+
+        private async UniTask ReapplyJoinAttributes(Room room)
+        {
+            if (_room != room)
+                return;
+
+            await _room.LocalParticipant.SetAttributes(new Dictionary<string, string>() { { "completed-join", "true" } });
+        }
+
+        private void UpdateHost()
+        {
             if (!TryGetHost(out var newHost, out var newHostID))
                 throw new Exception("No host found");
 
@@ -95,7 +113,10 @@ namespace Outernet.LBEToolkit.StateSynchronization
             if (!_connectionComplete)
                 return;
 
-            onEventReceived?.Invoke(_participantToId[participant.Identity], topic, data);
+            if (!_participantToId.TryGetValue(participant.Identity, out var senderId))
+                return;
+
+            onEventReceived?.Invoke(senderId, topic, data);
         }
 
         private void HandleDisconnected(Room room, DisconnectReason reason)
@@ -155,6 +176,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _room.ParticipantDisconnected += HandleParticipantDiconnected;
             _room.DataReceived += HandleDataReceived;
             _room.DisconnectedWithReason += HandleDisconnected;
+            _room.Reconnected += HandleReconnected;
             _room.RegisterByteStreamHandler("large-events", HandleByteStream);
 
             var tokenProvider = TokenSource.Endpoint(_mintEndpointUrl, null);
@@ -181,27 +203,15 @@ namespace Outernet.LBEToolkit.StateSynchronization
             }
 
             foreach (var participant in _room.RemoteParticipants.Values)
-            {
-                if (!participant.Attributes.ContainsKey("completed-join") ||
-                    _participantToId.ContainsKey(participant.Identity))
-                    continue;
-
-                int id = int.Parse(participant.Attributes["id"]);
-
-                _idToParticipant.Add(id, participant.Identity);
-                _participantToId.Add(participant.Identity, id);
-            }
+                MapParticipant(participant);
 
             playerId = int.Parse(_room.LocalParticipant.Attributes["id"]);
             _idToParticipant.Add(playerId, _room.LocalParticipant.Identity);
             _participantToId.Add(_room.LocalParticipant.Identity, playerId);
 
-            // There are no participants in the room yet, we're the host
-            if (!TryGetHost(out var host, out var currentHostID))
-                throw new Exception("No host found");
-
-            _host = host;
-            hostId = currentHostID;
+            _host = null;
+            hostId = 0;
+            UpdateHost();
 
             await _room.LocalParticipant.SetAttributes(new Dictionary<string, string>() { { "completed-join", "true" } });
 
@@ -220,8 +230,13 @@ namespace Outernet.LBEToolkit.StateSynchronization
             if (!connected)
                 return;
 
-            var customTopic = reader.Info.Attributes["custom-topic"];
-            onEventReceived?.Invoke(_participantToId[identity], customTopic, readInstruction.Bytes);
+            if (!reader.Info.Attributes.TryGetValue("custom-topic", out var customTopic))
+                return;
+
+            if (!_participantToId.TryGetValue(identity, out var senderId))
+                return;
+
+            onEventReceived?.Invoke(senderId, customTopic, readInstruction.Bytes);
         }
 
         public UniTask Disconnect()
