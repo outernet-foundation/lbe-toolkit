@@ -110,6 +110,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _client.onEventReceived += HandleEventReceived;
             _client.onHostChanged += HandleHostChanged;
             _client.onPlayerLeftRoom += HandlePlayerLeft;
+            _client.onPlayerEnteredRoom += HandlePlayerEnteredRoom;
 
             if (_client.playerId == _client.hostId)
             {
@@ -123,6 +124,13 @@ namespace Outernet.LBEToolkit.StateSynchronization
             {
                 RequestInitialSync(_requestInitialSyncCancellationSource.Token).Forget();
             }
+
+            AnnounceLocalHighFrequencyPrimitives();
+        }
+
+        private void HandlePlayerEnteredRoom(int playerId)
+        {
+            AnnounceLocalHighFrequencyPrimitives();
         }
 
         private void HandleLeftRoom()
@@ -135,6 +143,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _client.onEventReceived -= HandleEventReceived;
             _client.onHostChanged -= HandleHostChanged;
             _client.onPlayerLeftRoom -= HandlePlayerLeft;
+            _client.onPlayerEnteredRoom -= HandlePlayerEnteredRoom;
 
             _requestInitialSyncCancellationSource?.Cancel();
             _requestInitialSyncCancellationSource?.Dispose();
@@ -184,6 +193,8 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         private void HandleHostChanged(int hostId)
         {
+            AnnounceLocalHighFrequencyPrimitives();
+
             if (_client.playerId != hostId || synchronized)
                 return;
 
@@ -384,7 +395,14 @@ namespace Outernet.LBEToolkit.StateSynchronization
                 relativePath = relativePath
             };
 
-            _highFrequencyPrimitives.Add(id, highFrequencyPrimitiveData);
+            if (_highFrequencyPrimitives.TryGetValue(id, out var existing))
+            {
+                existing.subscription?.Dispose();
+                _highFrequencyPrimitives.Remove(id);
+                _dirtyHighFrequencyPrimitives.Remove(existing);
+            }
+
+            _highFrequencyPrimitives[id] = highFrequencyPrimitiveData;
 
             if (primitive != null)
             {
@@ -401,17 +419,34 @@ namespace Outernet.LBEToolkit.StateSynchronization
             if (!sendEvent)
                 return;
 
-            var data = new byte[Encoding.UTF8.GetByteCount(relativePath) + 5]; // +5 for the size of id + size of event id
+            SendHighFrequencyAddId(highFrequencyPrimitiveData);
+        }
+
+        private void SendHighFrequencyAddId(HighFrequencyPrimitiveData highFrequencyPrimitive)
+        {
+            var data = new byte[Encoding.UTF8.GetByteCount(highFrequencyPrimitive.relativePath) + 5];
 
             data[0] = HIGH_FREQUENCY_ADD_ID_EVENT;
-            data[1] = (byte)(highFrequencyPrimitiveData.primitiveId & 0xFF);         // Lowest byte
-            data[2] = (byte)((highFrequencyPrimitiveData.primitiveId >> 8) & 0xFF);
-            data[3] = (byte)((highFrequencyPrimitiveData.primitiveId >> 16) & 0xFF);
-            data[4] = (byte)((highFrequencyPrimitiveData.primitiveId >> 24) & 0xFF); // Highest byte
+            data[1] = (byte)(highFrequencyPrimitive.primitiveId & 0xFF);         // Lowest byte
+            data[2] = (byte)((highFrequencyPrimitive.primitiveId >> 8) & 0xFF);
+            data[3] = (byte)((highFrequencyPrimitive.primitiveId >> 16) & 0xFF);
+            data[4] = (byte)((highFrequencyPrimitive.primitiveId >> 24) & 0xFF); // Highest byte
 
-            Encoding.UTF8.GetBytes(relativePath, 0, relativePath.Length, data, 5);
+            Encoding.UTF8.GetBytes(highFrequencyPrimitive.relativePath, 0, highFrequencyPrimitive.relativePath.Length, data, 5);
 
             _client.SendEvent(data, true, SyncTarget.Others, topic);
+        }
+
+        private void AnnounceLocalHighFrequencyPrimitives()
+        {
+            if (!_client.connected)
+                return;
+
+            foreach (var id in _localHighFrequencyPrimitives.Values.ToArray())
+            {
+                if (_highFrequencyPrimitives.TryGetValue(id, out var highFrequencyPrimitive))
+                    SendHighFrequencyAddId(highFrequencyPrimitive);
+            }
         }
 
         private void RemoveHighFrequencyPrimitiveInternal(int ownerId, uint primitiveId, bool sendEvent)
@@ -691,6 +726,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _client.onEventReceived -= HandleEventReceived;
             _client.onHostChanged -= HandleHostChanged;
             _client.onPlayerLeftRoom -= HandlePlayerLeft;
+            _client.onPlayerEnteredRoom -= HandlePlayerEnteredRoom;
             _client.onJoinedRoom -= HandleJoinedRoom;
 
             _requestInitialSyncCancellationSource?.Cancel();
