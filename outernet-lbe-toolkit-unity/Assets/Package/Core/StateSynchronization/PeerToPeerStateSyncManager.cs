@@ -32,8 +32,10 @@ namespace Outernet.LBEToolkit.StateSynchronization
         public T synchronizationTarget { get; }
         public string topic { get; }
         public bool synchronized { get; private set; }
+        public double roomTime => synchronized ? elapsedRoomTimeOnInitialSync + (Time.realtimeSinceStartupAsDouble - localTimeOnInitialSync) : 0;
 
         private IRealtimeClient _client;
+        private Action<T> _initializeStateForHost;
 
         private MemoryStream _initSyncStream = new MemoryStream();
         private MemoryStream _incrementalSyncStream = new MemoryStream();
@@ -52,6 +54,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
         private TaskCompletionSource<bool> _initialSyncCompletionSource = new TaskCompletionSource<bool>();
         private CancellationTokenSource _requestInitialSyncCancellationSource = new CancellationTokenSource();
 
+        private double elapsedRoomTimeOnInitialSync;
+        private double localTimeOnInitialSync;
+
         private class HighFrequencyPrimitiveData
         {
             public int ownerId;
@@ -64,12 +69,13 @@ namespace Outernet.LBEToolkit.StateSynchronization
             public string relativePath;
         }
 
-        public PeerToPeerStateSyncManager(T synchronizationTarget, IRealtimeClient client, string topic = default)
+        public PeerToPeerStateSyncManager(T synchronizationTarget, IRealtimeClient client, string topic = default, Action<T> initializeStateForHost = default)
         {
             this.synchronizationTarget = synchronizationTarget;
             this.topic = topic;
 
             _client = client;
+            _initializeStateForHost = initializeStateForHost;
 
             _incrementalSyncStream.WriteByte(INCREMENTAL_SYNC_EVENT);
             _highFrequencySyncStream.WriteByte(HIGH_FREQUENCY_SYNC_EVENT);
@@ -78,7 +84,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
                 synchronizationTarget
                     .ObservableChildrenRecursive()
-                    .ObservableWhere(x => ShouldSync(x))
+                    .ObservableWhere(x => ShouldSyncNode(x))
                     .ObservableDistinct()
                     .ObservableCombine()
                     .Subscribe(HandleSceneChanged)
@@ -95,6 +101,8 @@ namespace Outernet.LBEToolkit.StateSynchronization
             {
                 _client.onJoinedRoom += HandleJoinedRoom;
             }
+
+            _client.onLeftRoom += HandleLeftRoom;
         }
 
         private void HandleJoinedRoom()
@@ -105,6 +113,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
             if (_client.playerId == _client.hostId)
             {
+                _initializeStateForHost?.Invoke(synchronizationTarget);
+                localTimeOnInitialSync = Time.realtimeSinceStartupAsDouble;
+
                 synchronized = true;
                 _initialSyncCompletionSource.TrySetResult(true);
             }
@@ -112,6 +123,45 @@ namespace Outernet.LBEToolkit.StateSynchronization
             {
                 RequestInitialSync(_requestInitialSyncCancellationSource.Token).Forget();
             }
+        }
+
+        private void HandleLeftRoom()
+        {
+            synchronized = false;
+
+            localTimeOnInitialSync = 0;
+            elapsedRoomTimeOnInitialSync = 0;
+
+            _client.onEventReceived -= HandleEventReceived;
+            _client.onHostChanged -= HandleHostChanged;
+            _client.onPlayerLeftRoom -= HandlePlayerLeft;
+
+            _requestInitialSyncCancellationSource?.Cancel();
+            _requestInitialSyncCancellationSource?.Dispose();
+            _requestInitialSyncCancellationSource = new CancellationTokenSource();
+
+            _initialSyncCompletionSource.TrySetException(new Exception("Left room before completing initial sync."));
+            _initialSyncCompletionSource = new TaskCompletionSource<bool>();
+
+            _initSyncStream = new MemoryStream();
+
+            _incrementalSyncStream = new MemoryStream();
+            _incrementalSyncStream.WriteByte(INCREMENTAL_SYNC_EVENT);
+
+            _highFrequencySyncStream = new MemoryStream();
+            _highFrequencySyncStream.WriteByte(HIGH_FREQUENCY_SYNC_EVENT);
+
+            _applyingRemoteChanges = false;
+            _nextLocalFrequencyPrimitiveId = 0;
+            _localHighFrequencyPrimitives.Clear();
+
+            foreach (var prim in _highFrequencyPrimitives.Values.ToArray())
+                prim.subscription?.Dispose();
+
+            _highFrequencyPrimitives.Clear();
+
+            _dirtyHighFrequencyPrimitives.Clear();
+            _syncedHighFrequencyPrimitives.Clear();
         }
 
         private async UniTask RequestInitialSync(CancellationToken cancellationToken = default)
@@ -134,9 +184,13 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         private void HandleHostChanged(int hostId)
         {
-            if (_client.playerId != hostId)
+            if (_client.playerId != hostId || synchronized)
                 return;
 
+            _initializeStateForHost?.Invoke(synchronizationTarget);
+            localTimeOnInitialSync = Time.realtimeSinceStartupAsDouble;
+
+            synchronized = true;
             _initialSyncCompletionSource.TrySetResult(true);
 
             _requestInitialSyncCancellationSource?.Cancel();
@@ -220,7 +274,8 @@ namespace Outernet.LBEToolkit.StateSynchronization
                 using (var writer = new BinaryWriter(_initSyncStream, Encoding.UTF8, true))
                 {
                     writer.Write(INITIAL_SYNC_EVENT);
-                    var json = synchronizationTarget.ToJSON(x => !x.isView && ShouldSync(x)).ToString();
+                    writer.Write(elapsedRoomTimeOnInitialSync + (Time.realtimeSinceStartupAsDouble - localTimeOnInitialSync));
+                    var json = synchronizationTarget.ToJSON(x => !x.isView && ShouldSyncNode(x)).ToString();
                     writer.Write(json);
 
                     foreach (var highFrequencyPrimitive in _highFrequencyPrimitives.Values)
@@ -246,9 +301,13 @@ namespace Outernet.LBEToolkit.StateSynchronization
                 _requestInitialSyncCancellationSource?.Dispose();
                 _requestInitialSyncCancellationSource = null;
 
+                localTimeOnInitialSync = Time.realtimeSinceStartupAsDouble;
+
                 using (var stream = new MemoryStream(data, 1, data.Length - 1))
                 using (var reader = new BinaryReader(stream))
                 {
+                    elapsedRoomTimeOnInitialSync = reader.ReadDouble();
+
                     var json = reader.ReadString();
 
                     _applyingRemoteChanges = true;
@@ -266,7 +325,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
                 }
 
                 synchronized = true;
-                _initialSyncCompletionSource?.TrySetResult(true);
+                _initialSyncCompletionSource.TrySetResult(true);
             }
             else if (eventCode == INCREMENTAL_SYNC_EVENT)
             {
@@ -365,7 +424,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _highFrequencyPrimitives.Remove(id);
             _dirtyHighFrequencyPrimitives.Remove(highFrequencyPrimitiveData);
 
-            highFrequencyPrimitiveData.subscription.Dispose();
+            highFrequencyPrimitiveData.subscription?.Dispose();
 
             if (!sendEvent)
                 return;
@@ -536,7 +595,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             });
         }
 
-        private bool ShouldSync(IStateNode state)
+        private bool ShouldSyncNode(IStateNode state)
             => state.attributes.All(x => x is not DoNotSync);
 
         public UniTask AwaitInitialSync()
@@ -594,6 +653,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         public void AddHighFrequencyPrimitive(string relativePath, byte syncRate)
         {
+            if (!_client.connected)
+                throw new Exception($"{nameof(AddHighFrequencyPrimitive)} is invalid when not connected to a room.");
+
             var absolutePath = relativePath.StartsWith("/") ? $"{synchronizationTarget.nodePath}{relativePath}" : $"{synchronizationTarget.nodePath}/{relativePath}";
 
             if (_localHighFrequencyPrimitives.TryGetValue(absolutePath, out var id))
@@ -610,8 +672,13 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         public void RemoveHighFrequencyPrimitive(string relativePath)
         {
+            if (!_client.connected)
+                throw new Exception($"{nameof(RemoveHighFrequencyPrimitive)} is invalid when not connected to a room.");
+
             var absolutePath = relativePath.StartsWith("/") ? $"{synchronizationTarget.nodePath}{relativePath}" : $"{synchronizationTarget.nodePath}/{relativePath}";
-            var id = _localHighFrequencyPrimitives[absolutePath];
+            if (!_localHighFrequencyPrimitives.TryGetValue(absolutePath, out var id))
+                return;
+
             _localHighFrequencyPrimitives.Remove(absolutePath);
             RemoveHighFrequencyPrimitiveInternal(id.ownerId, id.primitiveId, true);
         }
@@ -630,7 +697,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _requestInitialSyncCancellationSource?.Dispose();
             _requestInitialSyncCancellationSource = null;
 
-            _initialSyncCompletionSource?.TrySetCanceled();
+            _initialSyncCompletionSource.TrySetCanceled();
 
             foreach (var highFrequencyPrimitive in _highFrequencyPrimitives.Values.ToArray())
                 highFrequencyPrimitive.subscription.Dispose();

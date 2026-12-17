@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -30,25 +31,27 @@ namespace Outernet.LBEToolkit.StateSynchronization
         private string _mintEndpointUrl;
 
         private Room _room;
-        private Participant _host;
-        private Dictionary<Participant, int> _participantToId = new Dictionary<Participant, int>();
-        private Dictionary<int, Participant> _idToParticipant = new Dictionary<int, Participant>();
+        private string _host;
+        private Dictionary<string, int> _participantToId = new Dictionary<string, int>();
+        private Dictionary<int, string> _idToParticipant = new Dictionary<int, string>();
         private bool _connectionComplete;
 
-        public SelfHostedLiveKitClient(string backendUrl)
+        private readonly int MAX_MESSAGE_BYTES = 12000;
+
+        public SelfHostedLiveKitClient(string url)
         {
-            _mintEndpointUrl = backendUrl.TrimEnd('/') + MintRoute;
+            _mintEndpointUrl = url.TrimEnd('/') + MintRoute;
         }
 
         private void HandleParticipantConnected(Participant participant)
         {
             if (participant != _room.LocalParticipant &&
                 participant.Attributes.ContainsKey("completed-join") &&
-                !_participantToId.ContainsKey(participant))
+                !_participantToId.ContainsKey(participant.Identity))
             {
                 var id = int.Parse(participant.Attributes["id"]);
-                _participantToId.Add(participant, id);
-                _idToParticipant.Add(id, participant);
+                _participantToId.Add(participant.Identity, id);
+                _idToParticipant.Add(id, participant.Identity);
                 onPlayerEnteredRoom?.Invoke(id);
             }
         }
@@ -57,21 +60,21 @@ namespace Outernet.LBEToolkit.StateSynchronization
         {
             if (participant != _room.LocalParticipant &&
                 participant.Attributes.ContainsKey("completed-join") &&
-                !_participantToId.ContainsKey(participant))
+                !_participantToId.ContainsKey(participant.Identity))
             {
                 var id = int.Parse(participant.Attributes["id"]);
-                _participantToId.Add(participant, id);
-                _idToParticipant.Add(id, participant);
+                _participantToId.Add(participant.Identity, id);
+                _idToParticipant.Add(id, participant.Identity);
                 onPlayerEnteredRoom?.Invoke(id);
             }
         }
 
         private void HandleParticipantDiconnected(Participant participant)
         {
-            if (!_participantToId.TryGetValue(participant, out var id))
+            if (!_participantToId.TryGetValue(participant.Identity, out var id))
                 return;
 
-            _participantToId.Remove(participant);
+            _participantToId.Remove(participant.Identity);
             _idToParticipant.Remove(id);
 
             onPlayerLeftRoom?.Invoke(id);
@@ -92,7 +95,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             if (!_connectionComplete)
                 return;
 
-            onEventReceived?.Invoke(_participantToId[participant], topic, data);
+            onEventReceived?.Invoke(_participantToId[participant.Identity], topic, data);
         }
 
         private void HandleDisconnected(Room room, DisconnectReason reason)
@@ -115,7 +118,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             onLeftRoom?.Invoke();
         }
 
-        private bool TryGetHost(out Participant host, out int hostID)
+        private bool TryGetHost(out string host, out int hostID)
         {
             if (_idToParticipant.Count == 0)
             {
@@ -125,7 +128,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             }
 
             int foundID = int.MaxValue;
-            Participant foundHost = default;
+            string foundHost = default;
 
             foreach (var kvp in _idToParticipant)
             {
@@ -152,6 +155,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _room.ParticipantDisconnected += HandleParticipantDiconnected;
             _room.DataReceived += HandleDataReceived;
             _room.DisconnectedWithReason += HandleDisconnected;
+            _room.RegisterByteStreamHandler("large-events", HandleByteStream);
 
             var tokenProvider = TokenSource.Endpoint(_mintEndpointUrl, null);
             var fetchConnectionDetailsTask = tokenProvider.FetchConnectionDetails(new()
@@ -179,18 +183,18 @@ namespace Outernet.LBEToolkit.StateSynchronization
             foreach (var participant in _room.RemoteParticipants.Values)
             {
                 if (!participant.Attributes.ContainsKey("completed-join") ||
-                    _participantToId.ContainsKey(participant))
+                    _participantToId.ContainsKey(participant.Identity))
                     continue;
 
                 int id = int.Parse(participant.Attributes["id"]);
 
-                _idToParticipant.Add(id, participant);
-                _participantToId.Add(participant, id);
+                _idToParticipant.Add(id, participant.Identity);
+                _participantToId.Add(participant.Identity, id);
             }
 
             playerId = int.Parse(_room.LocalParticipant.Attributes["id"]);
-            _idToParticipant.Add(playerId, _room.LocalParticipant);
-            _participantToId.Add(_room.LocalParticipant, playerId);
+            _idToParticipant.Add(playerId, _room.LocalParticipant.Identity);
+            _participantToId.Add(_room.LocalParticipant.Identity, playerId);
 
             // There are no participants in the room yet, we're the host
             if (!TryGetHost(out var host, out var currentHostID))
@@ -205,6 +209,21 @@ namespace Outernet.LBEToolkit.StateSynchronization
             onJoinedRoom?.Invoke();
         }
 
+        private void HandleByteStream(ByteStreamReader reader, string identity)
+            => HandleByteStreamTask(reader, identity).Forget();
+
+        private async UniTask HandleByteStreamTask(ByteStreamReader reader, string identity)
+        {
+            var readInstruction = reader.ReadAll();
+            await readInstruction;
+
+            if (!connected)
+                return;
+
+            var customTopic = reader.Info.Attributes["custom-topic"];
+            onEventReceived?.Invoke(_participantToId[identity], customTopic, readInstruction.Bytes);
+        }
+
         public UniTask Disconnect()
         {
             _room?.Disconnect();
@@ -216,7 +235,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             if (!connected)
                 throw new Exception("Not connected");
 
-            _room.LocalParticipant.PublishData(data, targets.Select(x => _idToParticipant[x].Identity).ToArray(), reliable, topic);
+            SendEventInternal(data, targets.Select(x => _idToParticipant[x]).ToArray(), reliable, topic);
         }
 
         public void SendEvent(byte[] data, bool reliable, SyncTarget target, string topic = null)
@@ -229,22 +248,49 @@ namespace Outernet.LBEToolkit.StateSynchronization
             switch (target)
             {
                 case SyncTarget.All:
-                    targets = _participantToId.Keys.Select(x => x.Identity).ToArray();
+                    targets = _participantToId.Keys.ToArray();
                     break;
 
                 case SyncTarget.Others:
-                    targets = _participantToId.Keys.Where(x => x.Identity != _room.LocalParticipant.Identity).Select(x => x.Identity).ToArray();
+                    targets = _participantToId.Keys.Where(x => x != _room.LocalParticipant.Identity).ToArray();
                     break;
 
                 case SyncTarget.Server:
-                    targets = new string[] { _host.Identity };
+                    targets = new string[] { _host };
                     break;
 
                 default:
                     throw new Exception($"Unhandled sync target {target}");
             }
 
-            _room.LocalParticipant.PublishData(data, targets, reliable, topic);
+            SendEventInternal(data, targets, reliable, topic);
+        }
+
+        private void SendEventInternal(byte[] data, string[] targets, bool reliable, string topic)
+        {
+            if (data.Length >= MAX_MESSAGE_BYTES)
+            {
+                SendEventAsFile(data, targets, topic).Forget();
+            }
+            else
+            {
+                _room.LocalParticipant.PublishData(data, targets, reliable, topic);
+            }
+        }
+
+        private async UniTask SendEventAsFile(byte[] data, string[] targets, string topic)
+        {
+            var filePath = Path.Join(Application.temporaryCachePath, DateTime.UtcNow.ToString("yyyyMMddHHmmssfffffff"));
+            File.WriteAllBytes(filePath, data);
+            var options = new LiveKit.StreamByteOptions()
+            {
+                Topic = "large-events",
+                Attributes = new Dictionary<string, string>() { { "custom-topic", topic } }
+            };
+
+            options.DestinationIdentities.AddRange(targets);
+            await _room.LocalParticipant.SendFile(filePath, options);
+            File.Delete(filePath);
         }
 
         public void Dispose()
