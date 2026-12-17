@@ -13,13 +13,13 @@
     api_keys: "${LIVEKIT_API_KEY:?err}: ${LIVEKIT_API_SECRET:?err}"
     api_key: ${LIVEKIT_API_KEY:?err}
     api_secret: ${LIVEKIT_API_SECRET:?err}
-    server_url: "ws://${LIVEKIT_SIGNALING_IP:?err}:${LIVEKIT_SIGNALING_PORT:?err}"
+    server_url: "ws://${LIVEKIT_SIGNALING_IP:?err}:${LIVEKIT_SIGNALING_PORT:-6178}"
     deployment_environment: ${DEPLOYMENT_ENVIRONMENT:-development}
     otel_endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://alloy:4317}
     config: |
-      port: ${LIVEKIT_SIGNALING_PORT:?err}
+      port: ${LIVEKIT_SIGNALING_PORT:-6178}
       rtc:
-        udp_port: ${LIVEKIT_RTC_PORT:?err}
+        udp_port: ${LIVEKIT_RTC_PORT:-5957}
         tcp_port: 0
         use_external_ip: false
         node_ip: ${LIVEKIT_RTC_IP:?err}

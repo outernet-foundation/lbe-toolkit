@@ -210,16 +210,16 @@ wheels = [
 
 [[package]]
 name = "bashrun"
-version = "0.8.1"
+version = "0.8.2"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/23/55/9a0811fdafe13499c1ad6704bd35550bcb960ed021630df338726cfcbff2/bashrun-0.8.1.tar.gz", hash = "sha256:117b5c4d7971658cb206a476c23a762705b209a7523b9e7f3902660038e37e59", size = 31043, upload-time = "2026-10-11T22:07:09.86Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4f/2a/6768fc87dc5112704819c73a39a6c3eedf4905f606938d825102457b0fb5/bashrun-0.8.2.tar.gz", hash = "sha256:7a57236465937245d474f9c8d0efa5529304a63d3c54130be7a236f43ae466f4", size = 31184, upload-time = "2026-11-30T23:33:48.252Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f3/27/35d600831cd22b2c50d10d5529457af8199111c6f8b4e576ba8e9e68be29/bashrun-0.8.1-py3-none-any.whl", hash = "sha256:9fbf1bbbc0de76c17e7e4a762d1bc6109ac31b30dcdc91c34be2dcf238fa6329", size = 7796, upload-time = "2026-10-11T22:07:08.91Z" },
+    { url = "https://files.pythonhosted.org/packages/c3/9e/0b927fa358c5e9825b381ea18f23e5b1456f3c03fd0d286dd2cbff39d915/bashrun-0.8.2-py3-none-any.whl", hash = "sha256:8141b819967c0d8a0ba440b58c950ed02fa9daef782c451d0193a9d737d83448", size = 7675, upload-time = "2026-11-30T23:33:47.416Z" },
 ]
 
 [[package]]
 name = "boatyard"
-version = "0.8.0"
+version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bashrun" },
@@ -229,9 +229,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/75/17/51b278e34a5da31a091642646e9addeca87a3389a42730f7b84554384f63/boatyard-0.8.0.tar.gz", hash = "sha256:34b9d43afc450f32f72465e00c1ba980e63c9674af7b6aa0da18af64c8e6e5f1", size = 171917, upload-time = "2026-11-12T21:07:14.637Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/50/13/6794aabb916d7d5b9f50a13fa94b96f7d9501616c6bb67160e3f03c48cc3/boatyard-0.10.0.tar.gz", hash = "sha256:b470d63251650ed3793e98c8151275a8af39d24cb933afae5d942120c2e33abd", size = 192865, upload-time = "2026-12-07T00:04:01.688Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/04/e1/4298f5cefa62abdfb82f0a051a6009ac20d45abee1c3b56daa942caa8386/boatyard-0.8.0-py3-none-any.whl", hash = "sha256:2276a6da2be728a7f3c6d9a77c38e27790b8fea8d915b2480a6d1cc06b7602a2", size = 77368, upload-time = "2026-11-12T21:07:13.421Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/c7/69348cf49980c91ce7ccc3e1de9cd29bd1544c26547dfe520554bb4fc443/boatyard-0.10.0-py3-none-any.whl", hash = "sha256:5c66fa4955dbbe428f79bb941ad7a52d97e758a361126c8ad4a426efb2fc902e", size = 87875, upload-time = "2026-12-07T00:04:00.314Z" },
 ]
 
 [[package]]
@@ -563,11 +563,11 @@ dev = [
 dev = [
     { name = "basedpyright", specifier = ">=1.39.10,<1.40" },
     { name = "bashrun", specifier = ">=0.1.2" },
-    { name = "boatyard", specifier = ">=0.8" },
+    { name = "boatyard", specifier = ">=0.10" },
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "python-devkit", specifier = ">=0.1.0" },
     { name = "ruff", specifier = ">=0.14.11,<0.15" },
-    { name = "unity-devkit", specifier = ">=0.1.25" },
+    { name = "unity-devkit", specifier = ">=0.3.6" },
 ]
 
 [[package]]
@@ -1450,7 +1450,7 @@ wheels = [
 
 [[package]]
 name = "unity-devkit"
-version = "0.3.2"
+version = "0.3.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bashrun" },
@@ -1459,9 +1459,9 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/72/cd/a3d323e9799e65b560e17d6be8e84d6814b98cb83f9ffd6b98d1c990f783/unity_devkit-0.3.2.tar.gz", hash = "sha256:9a75d9f380c8f5e0d2562f9bd041c3d1579803a7e787e606d1d233fe385792c9", size = 15741, upload-time = "2026-10-19T21:44:06.786Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/03/47/d3feb550f27226a456cc7c4f6f19dfbc53e9a5344055d785e36856827e1a/unity_devkit-0.3.6.tar.gz", hash = "sha256:19df6bb5f5bd08104e5065fec63326c3bf30c0e3f7996287c135ecbfc4bf24d4", size = 19458, upload-time = "2026-12-09T19:14:02.73Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e5/d9/2e73c35479174ea68ebc93069e7fef68e5968b3ab4953e00fae59cc66af3/unity_devkit-0.3.2-py3-none-any.whl", hash = "sha256:33687575151ea41f469eea493e597f2ea2197c5b83c5cc40300277e8d45b7969", size = 18385, upload-time = "2026-10-19T21:44:05.829Z" },
+    { url = "https://files.pythonhosted.org/packages/12/cf/176f80c33ca877de4a5a3ac43113f36e23bb80527d3562d7372c3ac54e22/unity_devkit-0.3.6-py3-none-any.whl", hash = "sha256:c2d64e34162bdb9502137cac1bcb5d89402d4eb7d7e446c857bbf12fe97d17b2", size = 20683, upload-time = "2026-12-09T19:14:02.033Z" },
 ]
 
 [[package]]

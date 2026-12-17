@@ -256,8 +256,7 @@ namespace Outernet.LBEToolkit
 
             await UniTask.WhenAll(
                 reconstructions
-                    .Where(x => x.CaptureSessionId != null)
-                    .Select(x => _api.GetCaptureSessionAsync(x.CaptureSessionId.Value)
+                    .Select(x => _api.GetCaptureSessionAsync(x.CaptureSessionId)
                         .AsUniTask()
                         .ContinueWith(c => result.Add(new()
                         {

@@ -8,11 +8,11 @@ dependencies = []
 dev = [
     "bashrun>=0.1.2",
     "basedpyright>=1.39.10,<1.40",
-    "boatyard>=0.8",
+    "boatyard>=0.10",
     "python-devkit>=0.1.0",
     "pytest>=8.0.0",
     "ruff>=0.14.11,<0.15",
-    "unity-devkit>=0.1.25",
+    "unity-devkit>=0.3.6",
 ]
 
 [tool.uv]
