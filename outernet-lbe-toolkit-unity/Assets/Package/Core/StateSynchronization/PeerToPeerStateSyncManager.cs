@@ -177,7 +177,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
         {
             foreach (var toRemove in _highFrequencyPrimitives.Where(primitive => primitive.Key.ownerId == playerId).ToArray())
             {
-                toRemove.Value.subscription.Dispose();
+                toRemove.Value.subscription?.Dispose();
                 _highFrequencyPrimitives.Remove(toRemove.Key);
             }
         }
@@ -700,7 +700,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             _initialSyncCompletionSource.TrySetCanceled();
 
             foreach (var highFrequencyPrimitive in _highFrequencyPrimitives.Values.ToArray())
-                highFrequencyPrimitive.subscription.Dispose();
+                highFrequencyPrimitive.subscription?.Dispose();
         }
     }
 }
