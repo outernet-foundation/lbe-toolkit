@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using FofX.Stateful;
 using NUnit.Framework;
@@ -62,8 +61,7 @@ namespace Outernet.LBEToolkit.StateSynchronization.Tests
 
             host.client.Disconnect();
 
-            var thrown = Assert.Throws<Exception>(() => host.manager.AddHighFrequencyPrimitive("someValue", 16));
-            Assert.AreEqual("Not connected", thrown.Message);
+            host.manager.AddHighFrequencyPrimitive("someValue", 16);
 
             host.client.MockConnect(Topic, 1, 1, new[] { 1, 2 });
 
