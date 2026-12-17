@@ -653,6 +653,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         public void AddHighFrequencyPrimitive(string relativePath, byte syncRate)
         {
+            if (!_client.connected)
+                throw new Exception($"{nameof(AddHighFrequencyPrimitive)} is invalid when not connected to a room.");
+
             var absolutePath = relativePath.StartsWith("/") ? $"{synchronizationTarget.nodePath}{relativePath}" : $"{synchronizationTarget.nodePath}/{relativePath}";
 
             if (_localHighFrequencyPrimitives.TryGetValue(absolutePath, out var id))
@@ -669,6 +672,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
         public void RemoveHighFrequencyPrimitive(string relativePath)
         {
+            if (!_client.connected)
+                throw new Exception($"{nameof(RemoveHighFrequencyPrimitive)} is invalid when not connected to a room.");
+
             var absolutePath = relativePath.StartsWith("/") ? $"{synchronizationTarget.nodePath}{relativePath}" : $"{synchronizationTarget.nodePath}/{relativePath}";
             if (!_localHighFrequencyPrimitives.TryGetValue(absolutePath, out var id))
                 return;
