@@ -295,7 +295,10 @@ namespace Outernet.LBEToolkit.StateSynchronization
                     throw new Exception("Received initial sync from a non-host participant.");
 
                 if (synchronized)
-                    throw new Exception("Got duplicate initial sync event.");
+                {
+                    Debug.Log($"Ignoring duplicate initial sync event. Topic: {topic}");
+                    return;
+                }
 
                 _requestInitialSyncCancellationSource?.Cancel();
                 _requestInitialSyncCancellationSource?.Dispose();
