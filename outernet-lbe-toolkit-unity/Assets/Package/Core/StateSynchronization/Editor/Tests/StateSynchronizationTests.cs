@@ -14,6 +14,12 @@ namespace Outernet.LBEToolkit.StateSynchronization.Tests
     {
         public class TestState : StateObject
         {
+            [Sync]
+            public SynchronizedState syncState { get; private set; }
+        }
+
+        public class SynchronizedState : StateObject
+        {
             public StateValue<string> value { get; private set; }
             public StateDictionary<int, StateValue<string>> valueDict { get; private set; }
             public StateList<StateValue<string>> valueList { get; private set; }
@@ -49,37 +55,37 @@ namespace Outernet.LBEToolkit.StateSynchronization.Tests
         [Test]
         public void TestPathCacheGeneration()
         {
-            var idCache = new PathIDCache<TestState>();
             var state = new TestState();
+            var idCache = new PathIDCache<TestState>(state, new PathIDManifest<TestState>());
             state.Initialize(new ObserveThing.ObservationContext(), new DefaultLogger() { logLevel = LogLevel.None });
             PopulateCollections(state);
 
             using (var stream = new MemoryStream())
             {
                 using (var writer = new BinaryWriter(stream, encoding: System.Text.Encoding.UTF8, leaveOpen: true))
-                    WriteStatePathsRecursive(idCache, state, state, writer);
+                    WriteStatePathsRecursive(idCache, state, writer);
 
                 stream.Position = 0;
 
                 using (var reader = new BinaryReader(stream, encoding: System.Text.Encoding.UTF8, leaveOpen: true))
-                    ReadStatePathsRecursive(idCache, state, state, reader);
+                    ReadStatePathsRecursive(idCache, state, reader);
 
                 stream.Position = 0;
 
                 using (var reader = new BinaryReader(stream, encoding: System.Text.Encoding.UTF8, leaveOpen: true))
-                    TryReadStatePathsRecursive(idCache, state, state, reader);
+                    TryReadStatePathsRecursive(idCache, state, reader);
 
                 idCache.ClearCaches();
 
                 stream.Position = 0;
 
                 using (var reader = new BinaryReader(stream, encoding: System.Text.Encoding.UTF8, leaveOpen: true))
-                    TryReadStatePathsRecursive(idCache, state, state, reader);
+                    TryReadStatePathsRecursive(idCache, state, reader);
 
                 stream.Position = 0;
 
                 using (var reader = new BinaryReader(stream, encoding: System.Text.Encoding.UTF8, leaveOpen: true))
-                    ReadStatePathsRecursive(idCache, state, state, reader);
+                    ReadStatePathsRecursive(idCache, state, reader);
             }
         }
 
@@ -105,44 +111,60 @@ namespace Outernet.LBEToolkit.StateSynchronization.Tests
                 PopulateCollections(child);
         }
 
-        private void WriteStatePathsRecursive<T>(PathIDCache<T> idCache, IStateNode state, T relativeTo, BinaryWriter writer) where T : class, IStateNode, new()
+        private void WriteStatePathsRecursive<T>(PathIDCache<T> idCache, IStateNode state, BinaryWriter writer) where T : class, IStateNode, new()
         {
-            if (!(state is StateObject))
-                idCache.WritePath(state, relativeTo, writer);
+            if (!(state is StateObject) && idCache.manifest.HasPathDataForNode(state))
+                idCache.WritePath(state, writer);
 
             foreach (var child in state.children.OrderBy(x => x.nodeName))
-                WriteStatePathsRecursive(idCache, child, relativeTo, writer);
+                WriteStatePathsRecursive(idCache, child, writer);
         }
 
-        private void ReadStatePathsRecursive<T>(PathIDCache<T> idCache, T root, IStateNode state, BinaryReader reader) where T : class, IStateNode, new()
+        private void ReadStatePathsRecursive<T>(PathIDCache<T> idCache, IStateNode state, BinaryReader reader) where T : class, IStateNode, new()
         {
-            if (!(state is StateObject))
+            if (!(state is StateObject) && idCache.manifest.HasPathDataForNode(state))
             {
-                var result = idCache.ReadPath(root, reader);
+                var result = idCache.ReadPath(reader);
                 Assert.AreEqual(state, result);
             }
 
             foreach (var child in state.children.OrderBy(x => x.nodeName))
-                ReadStatePathsRecursive(idCache, root, child, reader);
+                ReadStatePathsRecursive(idCache, child, reader);
         }
 
-        private void TryReadStatePathsRecursive<T>(PathIDCache<T> idCache, T root, IStateNode state, BinaryReader reader) where T : class, IStateNode, new()
+        private void TryReadStatePathsRecursive<T>(PathIDCache<T> idCache, IStateNode state, BinaryReader reader) where T : class, IStateNode, new()
         {
-            if (!(state is StateObject))
+            if (!(state is StateObject) && idCache.manifest.HasPathDataForNode(state))
             {
-                var found = idCache.TryReadPath(root, reader, out var result);
+                var found = idCache.TryReadPath(reader, out var result);
                 Assert.IsTrue(found);
                 Assert.AreEqual(state, result);
             }
 
             foreach (var child in state.children.OrderBy(x => x.nodeName))
-                ReadStatePathsRecursive(idCache, root, child, reader);
+                ReadStatePathsRecursive(idCache, child, reader);
         }
 
         public class InitialSyncState : StateObject
         {
+            [Sync]
             public StateValue<int> someValue { get; private set; }
+
+            [Sync]
             public StateValue<float> someOtherValue { get; private set; }
+
+            public StateValue<int> notSyncedValue { get; private set; }
+
+            [Sync]
+            public NestedInitialSyncState nestedInitialSyncState { get; private set; }
+
+            public StateList<NestedInitialSyncState> list { get; private set; }
+        }
+
+        public class NestedInitialSyncState : StateObject
+        {
+            [Sync]
+            public StateValue<float> someValue { get; private set; }
         }
 
         public class TestRealtimeClient : IRealtimeClient
@@ -263,11 +285,15 @@ namespace Outernet.LBEToolkit.StateSynchronization.Tests
             var s1 = new InitialSyncState();
             var s2 = new InitialSyncState();
 
-            s1.Initialize(new ObserveThing.ObservationContext(), new DefaultLogger(), "s1");
-            s2.Initialize(new ObserveThing.ObservationContext(), new DefaultLogger(), "s2");
+            s1.Initialize(new ObserveThing.ObservationContext(), new DefaultLogger());
+            s2.Initialize(new ObserveThing.ObservationContext(), new DefaultLogger());
 
             s1.someValue.value = 2;
             s1.someOtherValue.value = 1.33f;
+            s1.notSyncedValue.value = 2;
+            s1.list.Add().someValue.value = 6;
+
+            s1.nestedInitialSyncState.someValue.value = 3;
 
             var rtc1 = new TestRealtimeClient();
             var rtc2 = new TestRealtimeClient();
@@ -286,6 +312,11 @@ namespace Outernet.LBEToolkit.StateSynchronization.Tests
             Assert.IsTrue(sync2.synchronized);
             Assert.AreEqual(s1.someValue.value, s2.someValue.value);
             Assert.AreEqual(s1.someOtherValue.value, s2.someOtherValue.value);
+            Assert.AreNotEqual(s1.notSyncedValue.value, s2.notSyncedValue.value);
+            Assert.AreEqual(0, s2.notSyncedValue.value);
+            Assert.AreEqual(s1.nestedInitialSyncState.someValue.value, s2.nestedInitialSyncState.someValue.value);
+            Assert.AreNotEqual(s1.list.count, s2.list.count);
+            Assert.AreEqual(0, s2.list.count);
         }
     }
 }

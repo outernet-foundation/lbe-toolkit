@@ -8,25 +8,28 @@ namespace Outernet.LBEToolkit.StateSynchronization
 {
     public class PathIDCache<T> where T : class, IStateNode, new()
     {
-        private PathIDManifest<T> _pathManifest;
+        public T state { get; private set; }
+        public PathIDManifest<T> manifest { get; private set; }
+
         private Dictionary<string, string> _pathToSignatureCache = new Dictionary<string, string>();
         private Dictionary<int, IStateNode> _resultCache = new Dictionary<int, IStateNode>();
         private List<object> _keyBuffer = new List<object>();
 
-        public PathIDCache()
+        public PathIDCache(T state, PathIDManifest<T> manifest)
         {
-            _pathManifest = new PathIDManifest<T>();
+            this.state = state;
+            this.manifest = manifest;
         }
 
-        public void WritePath(IStateNode state, T relativeTo, BinaryWriter writer)
+        public void WritePath(IStateNode state, BinaryWriter writer)
         {
             if (!_pathToSignatureCache.TryGetValue(state.nodePath, out var signature))
             {
-                signature = PathIDManifest<T>.GetPathSignature(state, relativeTo);
+                signature = manifest.GetPathSignature(state);
                 _pathToSignatureCache.Add(state.nodePath, signature);
             }
 
-            var data = _pathManifest.GetPathData(signature);
+            var data = manifest.GetPathData(signature);
             writer.Write(data.id);
 
             try
@@ -77,11 +80,11 @@ namespace Outernet.LBEToolkit.StateSynchronization
             }
         }
 
-        public bool TryReadPath(T root, BinaryReader reader, out IStateNode result)
+        public bool TryReadPath(BinaryReader reader, out IStateNode result)
         {
             var pathID = reader.ReadUInt32();
 
-            if (!_pathManifest.TryGetPathData(pathID, out var data))
+            if (!manifest.TryGetPathData(pathID, out var data))
             {
                 result = default;
                 return false;
@@ -113,7 +116,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
             try
             {
-                var currDownstream = (IStateNode)root;
+                var currDownstream = (IStateNode)state;
                 int keyIndex = 0;
 
                 for (int i = 0; i < data.pathSegments.Length; i++) // start at index 1 to skip root
@@ -177,12 +180,10 @@ namespace Outernet.LBEToolkit.StateSynchronization
             }
         }
 
-        public IStateNode ReadPath(T root, BinaryReader reader)
+        public IStateNode ReadPath(BinaryReader reader)
         {
             var pathID = reader.ReadUInt32();
-            var data = _pathManifest.GetPathData(pathID);
-
-            var currDownstream = (IStateNode)root;
+            var data = manifest.GetPathData(pathID);
 
             _keyBuffer.Add(pathID);
             _keyBuffer.AddRange(data.keySerializers.Select(x => x.Deserialize(reader, false)));
@@ -209,9 +210,10 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
             try
             {
+                var currDownstream = (IStateNode)state;
                 int keyIndex = 1; //skip ID we added for hashing purposes
 
-                for (int i = 0; i < data.pathSegments.Length; i++) // start at index 1 to skip root
+                for (int i = 1; i < data.pathSegments.Length; i++) // start at index 1 to skip root
                 {
                     var nextNodeName = data.pathSegments[i];
                     if (nextNodeName != "*")

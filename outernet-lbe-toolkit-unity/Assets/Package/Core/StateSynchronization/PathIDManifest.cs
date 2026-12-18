@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using FofX.Stateful;
-
+using UnityEngine;
 
 namespace Outernet.LBEToolkit.StateSynchronization
 {
+    public class SyncAttribute : Attribute { }
+    public class DoNotSyncAttribute : Attribute { }
+
     public class PathData
     {
         public uint id { get; }
@@ -37,32 +40,53 @@ namespace Outernet.LBEToolkit.StateSynchronization
         private List<Serializer> _keySerializerBuffer = new List<Serializer>();
         private List<string> _pathSegmentBuffer = new List<string>();
 
-        public PathIDManifest()
+        public PathIDManifest(string rootName = "root")
         {
             var root = new T();
-            root.Initialize(new ObserveThing.ObservationContext(), new DefaultLogger() { logLevel = LogLevel.None });
-            PopulatePathData(root, root);
+            root.Initialize(new ObserveThing.ObservationContext(), new DefaultLogger() { logLevel = LogLevel.None }, rootName);
+            PopulatePathData(root, false, false);
+
+            Debug.Log("EP: PATHS\n" + string.Join("\n", _pathDataBySignature.Keys));
         }
 
-        private void PopulatePathData(IStateNode node, T relativeTo)
+        private void PopulatePathData(IStateNode node, bool include, bool childOfUnsyncedCollection)
         {
             if (node.isView)
                 return;
 
-            if (!(node is StateObject) && node != relativeTo)
+            if (node.attributes.Any(x => x is SyncAttribute))
+                include = true;
+
+            if (node.attributes.Any(x => x is DoNotSyncAttribute))
+                include = false;
+
+            if (!(node is StateObject) && include)
             {
-                var pathData = PathDataFromState(node, relativeTo);
-                _pathDataById.Add(pathData.id, pathData);
-                _pathDataBySignature.Add(pathData.signature, pathData);
+                if (childOfUnsyncedCollection)
+                {
+                    Debug.LogWarning($"Node is part of an unsynced collection and will be ignored. Signature: {GetPathSignature(node)}");
+                }
+                else
+                {
+                    var pathData = PathDataFromState(node);
+                    _pathDataById.Add(pathData.id, pathData);
+                    _pathDataBySignature.Add(pathData.signature, pathData);
+                }
             }
 
             if (node is IStateList list)
             {
+                if (!include)
+                    childOfUnsyncedCollection = true;
+
                 var element = list.Add();
-                PopulatePathData(element, relativeTo);
+                PopulatePathData(element, include, childOfUnsyncedCollection);
             }
             else if (node is IStateDictionary dict)
             {
+                if (!include)
+                    childOfUnsyncedCollection = true;
+
                 object key = null;
 
                 if (dict.keyType.IsValueType)
@@ -79,23 +103,23 @@ namespace Outernet.LBEToolkit.StateSynchronization
                 }
 
                 var element = dict.Add(key);
-                PopulatePathData(element, relativeTo);
+                PopulatePathData(element, include, childOfUnsyncedCollection);
             }
             else
             {
                 foreach (var child in node.children.OrderBy(x => x.nodeName))
-                    PopulatePathData(child, relativeTo);
+                    PopulatePathData(child, include, childOfUnsyncedCollection);
             }
         }
 
-        private PathData PathDataFromState(IStateNode state, T relativeTo)
+        private PathData PathDataFromState(IStateNode state)
         {
             var id = _nextPathID;
             _nextPathID++;
 
             var currUpstream = state;
 
-            while (currUpstream != relativeTo)
+            while (currUpstream != null)
             {
                 if (currUpstream.parent != null)
                 {
@@ -142,13 +166,25 @@ namespace Outernet.LBEToolkit.StateSynchronization
         public bool TryGetPathData(string pathSignature, out PathData pathData)
             => _pathDataBySignature.TryGetValue(pathSignature, out pathData);
 
-        public static string GetPathSignature(IStateNode node, T relativeTo)
+        public bool HasPathDataForNode(IStateNode node)
+        {
+            var signature = GetPathSignature(node);
+            return _pathDataBySignature.ContainsKey(signature);
+        }
+
+        public bool TryGetPathDataForNode(IStateNode node, out PathData pathData)
+        {
+            var signature = GetPathSignature(node);
+            return _pathDataBySignature.TryGetValue(signature, out pathData);
+        }
+
+        public string GetPathSignature(IStateNode node)
         {
             var currUpstream = node;
 
             try
             {
-                while (currUpstream != relativeTo)
+                while (currUpstream != null)
                 {
                     if (currUpstream.parent is IStateList || currUpstream.parent is IStateDictionary)
                     {

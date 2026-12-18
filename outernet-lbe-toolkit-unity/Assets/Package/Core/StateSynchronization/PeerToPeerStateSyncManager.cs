@@ -15,11 +15,6 @@ using UnityEngine;
 
 namespace Outernet.LBEToolkit.StateSynchronization
 {
-    public class DoNotSync : Attribute, IInheritableStateAttribute
-    {
-        public bool inherit { get; } = true;
-    }
-
     public class PeerToPeerStateSyncManager<T> : IStateSyncManager where T : class, IStateNode, new()
     {
         private readonly byte REQUEST_INITIAL_SYNC_EVENT = 1;
@@ -40,7 +35,8 @@ namespace Outernet.LBEToolkit.StateSynchronization
         private MemoryStream _initSyncStream = new MemoryStream();
         private MemoryStream _incrementalSyncStream = new MemoryStream();
         private MemoryStream _highFrequencySyncStream = new MemoryStream();
-        private PathIDCache<T> _pathIDCache = new PathIDCache<T>();
+        private PathIDManifest<T> _pathIDManifest;
+        private PathIDCache<T> _pathIDCache;
         private bool _applyingRemoteChanges = false;
 
         private uint _nextLocalFrequencyPrimitiveId = 0;
@@ -79,6 +75,9 @@ namespace Outernet.LBEToolkit.StateSynchronization
 
             _incrementalSyncStream.WriteByte(INCREMENTAL_SYNC_EVENT);
             _highFrequencySyncStream.WriteByte(HIGH_FREQUENCY_SYNC_EVENT);
+
+            _pathIDManifest = new PathIDManifest<T>(synchronizationTarget.nodeName);
+            _pathIDCache = new PathIDCache<T>(synchronizationTarget, _pathIDManifest);
 
             _subscriptions = new ComposedDisposable(
 
@@ -227,7 +226,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             {
                 long startPosition = writer.BaseStream.Position;
                 writer.Write(default(long)); // this will be the length of the message, after we know what it is
-                _pathIDCache.WritePath(change.source, synchronizationTarget, writer);
+                _pathIDCache.WritePath(synchronizationTarget, writer);
                 writer.Write(change.opType == OpType.Remove);
 
                 if (change.source is IStateValue prim)
@@ -275,7 +274,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
                 {
                     writer.Write(INITIAL_SYNC_EVENT);
                     writer.Write(elapsedRoomTimeOnInitialSync + (Time.realtimeSinceStartupAsDouble - localTimeOnInitialSync));
-                    var json = synchronizationTarget.ToJSON(x => !x.isView && ShouldSyncNode(x)).ToString();
+                    var json = synchronizationTarget.ToJSON(x => !x.isView && ShouldSyncNodeOrChildren(x)).ToString();
                     writer.Write(json);
 
                     foreach (var highFrequencyPrimitive in _highFrequencyPrimitives.Values)
@@ -489,7 +488,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
                         var startPosition = stream.Position;
                         var messageLength = reader.ReadInt64();
 
-                        if (!pathIDCache.TryReadPath(state, reader, out var dest))
+                        if (!pathIDCache.TryReadPath(reader, out var dest))
                         {
                             stream.Position = startPosition + messageLength;
                             continue;
@@ -596,7 +595,15 @@ namespace Outernet.LBEToolkit.StateSynchronization
         }
 
         private bool ShouldSyncNode(IStateNode state)
-            => state.attributes.All(x => x is not DoNotSync);
+            => _pathIDManifest.HasPathDataForNode(state);
+
+        private bool ShouldSyncNodeOrChildren(IStateNode state)
+        {
+            if (ShouldSyncNode(state))
+                return true;
+
+            return state.children.Any(ShouldSyncNodeOrChildren);
+        }
 
         public UniTask AwaitInitialSync()
             => _initialSyncCompletionSource.Task.AsUniTask();
