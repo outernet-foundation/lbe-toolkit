@@ -226,7 +226,7 @@ namespace Outernet.LBEToolkit.StateSynchronization
             {
                 long startPosition = writer.BaseStream.Position;
                 writer.Write(default(long)); // this will be the length of the message, after we know what it is
-                _pathIDCache.WritePath(synchronizationTarget, writer);
+                _pathIDCache.WritePath(change.source, writer);
                 writer.Write(change.opType == OpType.Remove);
 
                 if (change.source is IStateValue prim)
