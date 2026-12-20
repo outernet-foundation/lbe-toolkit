@@ -286,7 +286,7 @@ namespace Outernet.LBEToolkit
             Mesh mesh = new Mesh();
 
             mesh.SetVertices(result.Select(x => x.position).ToArray());
-            mesh.SetColors(result.Select(x => (Color)x.color).ToArray());
+            mesh.SetColors(result.Select(x => ((Color)x.color).linear).ToArray());
 
             var indices = result.Select((_, index) => index).ToArray();
 
